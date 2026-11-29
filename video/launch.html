@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Convertium — launch video</title>
+<!--
+  Launch video storyboard. Every frame is a pure function of time:
+  renderFrame(t) positions everything for second t, so scripts/render-video.js
+  can step through it frame by frame. Open this file in a browser to preview
+  (it plays in real time).
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b0c10; overflow: hidden; }
+  #stage {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden;
+    transform-origin: 0 0; background: #0b0c10; color: #f3f4f7;
+    font-family: "Inter", "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", "Noto Sans", Ubuntu, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .abs { position: absolute; will-change: transform, opacity; }
+  .center { left: 50%; top: 50%; }
+
+  /* background */
+  .blob { position: absolute; border-radius: 50%; filter: blur(120px); opacity: .55; }
+  #grain {
+    position: absolute; inset: 0; opacity: .05; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  #vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55)); }
+
+  .scene { position: absolute; inset: 0; opacity: 0; }
+
+  .h1 { font-size: 84px; font-weight: 700; letter-spacing: -0.035em; line-height: 1.05; white-space: nowrap; }
+  .h2 { font-size: 64px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.08; text-align: center; white-space: nowrap; }
+  .sub { font-size: 30px; color: #a9aebb; letter-spacing: -0.01em; text-align: center; white-space: nowrap; }
+  .accent { background: linear-gradient(100deg, #ffb347, #ff6a1a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .word { display: inline-block; }
+
+  .shot { filter: drop-shadow(0 40px 80px rgba(0,0,0,.45)); }
+
+  .tile {
+    width: 132px; height: 132px; border-radius: 36px; display: grid; place-items: center; color: #fff;
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.16), 0 18px 40px rgba(0,0,0,.35);
+  }
+  .tile svg { width: 66px; height: 66px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .tile-name { margin-top: 18px; font-size: 21px; color: #c8ccd6; text-align: center; width: 190px; line-height: 1.25; }
+  .app-cell { display: flex; flex-direction: column; align-items: center; }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 14px; padding: 18px 28px 18px 22px; border-radius: 999px;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); font-size: 28px; font-weight: 550; white-space: nowrap;
+    backdrop-filter: blur(10px);
+  }
+  .chip svg { width: 32px; height: 32px; fill: none; stroke: #ff8a4c; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  .platforms { display: flex; gap: 22px; }
+  .platform {
+    padding: 14px 30px; border-radius: 14px; font-size: 26px; font-weight: 600;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14);
+  }
+  .cta {
+    padding: 22px 44px; border-radius: 16px; font-size: 32px; font-weight: 700; color: #1b1206;
+    background: linear-gradient(135deg, #ffb347, #ff6a1a); box-shadow: 0 20px 50px rgba(255,106,26,.35);
+  }
+  #fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg">
+    <div class="blob" id="b1" style="width:900px;height:900px;background:#ff6a1a"></div>
+    <div class="blob" id="b2" style="width:800px;height:800px;background:#7c3aed"></div>
+    <div class="blob" id="b3" style="width:700px;height:700px;background:#2563eb"></div>
+  </div>
+
+  <!-- 1. Logo reveal -->
+  <section class="scene" id="s1">
+    <img class="abs" id="s1-logo" src="assets/logo.svg" width="260" height="260" style="left:830px;top:300px" />
+    <div class="abs h1" id="s1-name" style="left:0;width:1920px;top:600px;text-align:center;font-size:120px">Convertium</div>
+    <div class="abs sub" id="s1-tag" style="left:0;width:1920px;top:760px">The browser from <span class="accent" style="font-weight:650">GetConvertor</span></div>
+  </section>
+
+  <!-- 2. Browser hero -->
+  <section class="scene" id="s2">
+    <div class="abs h2" id="s2-title" style="left:0;width:1920px;top:96px"></div>
+    <div class="abs" id="s2-wrap" style="left:310px;top:250px;width:1300px;perspective:2200px">
+      <img class="shot" id="s2-shot" src="assets/home-dark.png" style="width:1300px;display:block;transform-origin:50% 0" />
+    </div>
+  </section>
+
+  <!-- 3. App grid -->
+  <section class="scene" id="s3">
+    <div class="abs h2" id="s3-title" style="left:0;width:1920px;top:110px"><span class="accent">16 GetConvertor tools.</span> Built in.</div>
+    <div class="abs sub" id="s3-sub" style="left:0;width:1920px;top:205px">PDF, developer and everyday tools, right on your home screen.</div>
+    <div class="abs" id="s3-grid" style="left:160px;top:380px;width:1600px;display:grid;grid-template-columns:repeat(8,200px);row-gap:56px"></div>
+  </section>
+
+  <!-- 4. One click from the home screen to a tool in a new tab -->
+  <section class="scene" id="s4">
+    <div class="abs h2" id="s4-title" style="left:0;width:1920px;top:90px">Every tool, <span class="accent">one click away.</span></div>
+    <img class="abs shot" id="s4-browser" src="assets/home-light.png" style="left:140px;top:230px;width:1180px" />
+    <img class="abs shot" id="s4-app" src="assets/tool-tab.png" style="left:700px;top:290px;width:1080px" />
+  </section>
+
+  <!-- 5. Extensions & DRM -->
+  <section class="scene" id="s5">
+    <div class="abs h2" id="s5-title" style="left:0;width:1920px;top:90px">Everything you expect. <span class="accent">Nothing you don't.</span></div>
+    <img class="abs shot" id="s5-shot" src="assets/extensions.png" style="left:110px;top:240px;width:1060px" />
+    <div class="abs" id="s5-chips" style="left:1240px;top:330px;display:flex;flex-direction:column;gap:26px;align-items:flex-start"></div>
+  </section>
+
+  <!-- 6. Light / dark -->
+  <section class="scene" id="s6">
+    <div class="abs h2" id="s6-title" style="left:0;width:1920px;top:90px">Light or dark. <span class="accent">Always clean.</span></div>
+    <div class="abs" id="s6-frame" style="left:310px;top:240px;width:1300px;height:901px">
+      <img class="shot abs" id="s6-dark" src="assets/home-dark.png" style="left:0;top:0;width:1300px" />
+      <img class="shot abs" id="s6-light" src="assets/home-light.png" style="left:0;top:0;width:1300px" />
+      <div class="abs" id="s6-line" style="top:30px;width:4px;height:840px;background:linear-gradient(#ffb347,#ff6a1a);border-radius:4px;box-shadow:0 0 30px rgba(255,138,76,.8)"></div>
+    </div>
+  </section>
+
+  <!-- 7. Outro -->
+  <section class="scene" id="s7">
+    <img class="abs" id="s7-logo" src="assets/logo.svg" width="190" height="190" style="left:865px;top:180px" />
+    <div class="abs h1" id="s7-name" style="left:0;width:1920px;top:410px;text-align:center;font-size:108px">Convertium</div>
+    <div class="abs sub" id="s7-tag" style="left:0;width:1920px;top:545px">Fast. Private. Yours. Free to download.</div>
+    <div class="abs platforms" id="s7-platforms" style="left:0;width:1920px;top:650px;justify-content:center">
+      <div class="platform">Windows</div><div class="platform">macOS</div><div class="platform">Linux</div>
+    </div>
+    <div class="abs" id="s7-cta-wrap" style="left:0;width:1920px;top:790px;display:flex;justify-content:center">
+      <div class="cta" id="s7-cta">getconvertor.com</div>
+    </div>
+  </section>
+
+  <div id="grain"></div>
+  <div id="vignette"></div>
+  <div id="fade"></div>
+</div>
+
+<script>
+  // ------------------------------------------------------------ timing
+  const FPS = 30;
+  const SCENES = { s1: [0, 4.6], s2: [4.2, 10.4], s3: [10, 16.6], s4: [16.2, 22.6], s5: [22.2, 28.4], s6: [28, 33.4], s7: [33, 39] };
+  const DURATION = 39;
+
+  // ------------------------------------------------------------ helpers
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const E = {
+    out: (x) => 1 - Math.pow(1 - x, 3),
+    out5: (x) => 1 - Math.pow(1 - x, 5),
+    inOut: (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2),
+    back: (x) => { const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); },
+    lin: (x) => x,
+  };
+  // progress of t through [a, b], eased
+  const P = (t, a, b, e = E.out) => e(clamp((t - a) / (b - a)));
+  const $ = (id) => document.getElementById(id);
+  const set = (el, { x = 0, y = 0, s = 1, r = 0, o = 1, blur = 0, extra = '' }) => {
+    el.style.transform = `translate(${x}px, ${y}px) scale(${s}) rotate(${r}deg) ${extra}`;
+    el.style.opacity = o;
+    el.style.filter = blur ? `blur(${blur}px)` : '';
+  };
+  const sceneOpacity = (t, [a, b], fade = 0.45) => clamp(Math.min((t - a) / fade, (b - t) / fade));
+
+  // Split a heading into words for staggered reveals.
+  function words(el, html) {
+    el.innerHTML = html;
+    const out = [];
+    const walk = (node, cls) => {
+      for (const n of [...node.childNodes]) {
+        if (n.nodeType === 3) {
+          const frag = document.createDocumentFragment();
+          n.textContent.split(/(\s+)/).forEach((w) => {
+            if (!w) return;
+            if (/^\s+$/.test(w)) { frag.append(w); return; }
+            const span = document.createElement('span');
+            span.className = `word ${cls || ''}`;
+            span.textContent = w;
+            frag.append(span);
+            out.push(span);
+          });
+          n.replaceWith(frag);
+        } else if (n.nodeType === 1) {
+          walk(n, n.className);
+          if (n.classList.contains('accent')) n.replaceWith(...n.childNodes);
+        }
+      }
+    };
+    walk(el);
+    return out;
+  }
+  const revealWords = (ws, t, start, step = 0.09, dur = 0.7) => ws.forEach((w, i) => {
+    const k = P(t, start + i * step, start + i * step + dur, E.out5);
+    set(w, { y: lerp(46, 0, k), o: k, blur: lerp(10, 0, k) });
+  });
+
+  // ------------------------------------------------------------ content
+  const ICON = {
+    store: '<path d="M4 7h12l-1 9.5H5z"/><path d="M7.5 7V5.5a2.5 2.5 0 0 1 5 0V7"/>',
+    drm: '<rect x="3" y="4.5" width="14" height="9.5" rx="1.5"/><path d="M8.5 7.3v4l3.3-2z"/><path d="M7 17h6"/>',
+    priv: '<path d="M2.5 9h15M5 9l1.6-4.5h6.8L15 9"/><circle cx="6.2" cy="13" r="2.4"/><circle cx="13.8" cy="13" r="2.4"/><path d="M8.6 13h2.8"/>',
+    chrome: '<circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="2.8"/><path d="M10 7.2h6.5M7.6 11.4 4.3 5.6M12.4 11.4l-3.3 5.6"/>',
+    sync: '<path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16 3.5v3.7h-3.7"/>',
+  };
+  const CHIPS = [
+    [ICON.store, 'Chrome Web Store extensions'],
+    [ICON.drm, 'Widevine protected streaming'],
+    [ICON.priv, 'Private windows that forget'],
+    [ICON.chrome, 'Powered by Chromium'],
+    [ICON.sync, 'Pick up where you left off'],
+  ];
+
+  let tiles = [], chips = [], s2Words = [], s3Words = [], s4Words = [], s5Words = [], s6Words = [];
+
+  function init(apps) {
+    // App grid
+    const grid = $('s3-grid');
+    for (const a of apps) {
+      const cell = document.createElement('div');
+      cell.className = 'app-cell';
+      cell.innerHTML = `<div class="tile" style="background:linear-gradient(135deg,${a.color[0]},${a.color[1]})"><svg viewBox="0 0 20 20">${a.icon}</svg></div><div class="tile-name">${a.name}</div>`;
+      grid.append(cell);
+      tiles.push(cell);
+    }
+    // Chips
+    for (const [icon, label] of CHIPS) {
+      const c = document.createElement('div');
+      c.className = 'chip';
+      c.innerHTML = `<svg viewBox="0 0 20 20">${icon}</svg>${label}`;
+      $('s5-chips').append(c);
+      chips.push(c);
+    }
+    s2Words = words($('s2-title'), 'Fast. Private. <span class="accent">Built on Chromium.</span>');
+    s3Words = words($('s3-title'), $('s3-title').innerHTML);
+    s4Words = words($('s4-title'), $('s4-title').innerHTML);
+    s5Words = words($('s5-title'), $('s5-title').innerHTML);
+    s6Words = words($('s6-title'), $('s6-title').innerHTML);
+    fit();
+    renderFrame(0);
+  }
+
+  function fit() {
+    const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+    $('stage').style.transform = `scale(${k})`;
+  }
+  addEventListener('resize', fit);
+
+  // ------------------------------------------------------------ frame
+  function renderFrame(t) {
+    // Background blobs drift slowly.
+    set($('b1'), { x: -200 + Math.sin(t * 0.25) * 160, y: -300 + Math.cos(t * 0.2) * 120, o: 0.42 });
+    set($('b2'), { x: 1300 + Math.cos(t * 0.22) * 180, y: 400 + Math.sin(t * 0.3) * 140, o: 0.38 });
+    set($('b3'), { x: 500 + Math.sin(t * 0.18 + 2) * 220, y: 700 + Math.cos(t * 0.26) * 100, o: 0.3 });
+
+    for (const [id, range] of Object.entries(SCENES)) {
+      const el = $(id);
+      const o = sceneOpacity(t, range);
+      el.style.opacity = o;
+      el.style.visibility = o > 0 ? 'visible' : 'hidden';
+    }
+
+    // 1 — logo reveal
+    {
+      const k = P(t, 0.2, 1.6, E.back);
+      const spin = lerp(-120, 0, P(t, 0.2, 1.8, E.out5));
+      const out = P(t, 3.9, 4.6, E.inOut);
+      set($('s1-logo'), { s: lerp(0.4, 1, k) * lerp(1, 1.15, out), r: spin, o: P(t, 0.2, 0.8), y: lerp(0, -30, out) });
+      const nk = P(t, 1.2, 2.2, E.out5);
+      set($('s1-name'), { y: lerp(40, 0, nk) + lerp(0, -30, out), o: nk, blur: lerp(14, 0, nk), extra: `` });
+      $('s1-name').style.letterSpacing = `${lerp(0.08, -0.035, nk)}em`;
+      const tk = P(t, 2.1, 3, E.out5);
+      set($('s1-tag'), { y: lerp(26, 0, tk) + lerp(0, -30, out), o: tk });
+    }
+
+    // 2 — browser hero
+    {
+      const a = SCENES.s2[0];
+      revealWords(s2Words, t, a + 0.2);
+      const k = P(t, a + 0.3, a + 2.2, E.out5);
+      const push = P(t, a + 2, SCENES.s2[1], E.lin);
+      $('s2-shot').style.transform = `rotateX(${lerp(28, 0, k)}deg) translateY(${lerp(320, 0, k)}px) scale(${lerp(0.86, 1, k) * lerp(1, 1.04, push)})`;
+      $('s2-shot').style.opacity = clamp(k * 1.6);
+    }
+
+    // 3 — app grid
+    {
+      const a = SCENES.s3[0];
+      revealWords(s3Words, t, a + 0.2, 0.07);
+      const sk = P(t, a + 0.7, a + 1.5);
+      set($('s3-sub'), { y: lerp(20, 0, sk), o: sk });
+      tiles.forEach((cell, i) => {
+        const row = Math.floor(i / 8), col = i % 8;
+        const start = a + 0.9 + (row * 8 + col) * 0.07;
+        const k = P(t, start, start + 0.8, E.back);
+        const float = Math.sin(t * 1.6 + i * 0.7) * 6 * P(t, start + 0.8, start + 1.6);
+        set(cell, { y: lerp(80, 0, k) + float, s: lerp(0.5, 1, k), o: clamp(k * 2) });
+      });
+    }
+
+    // 4 — app windows
+    {
+      const a = SCENES.s4[0];
+      revealWords(s4Words, t, a + 0.2, 0.08);
+      const bk = P(t, a + 0.2, a + 1.4, E.out5);
+      const dim = P(t, a + 1.6, a + 2.4);
+      set($('s4-browser'), { y: lerp(60, 0, bk), o: bk * lerp(1, 0.55, dim), s: lerp(0.96, 1, bk) * lerp(1, 0.97, dim) });
+      const ak = P(t, a + 1.5, a + 2.7, E.out5);
+      const drift = P(t, a + 2.7, SCENES.s4[1], E.lin);
+      set($('s4-app'), { x: lerp(500, 0, ak) - drift * 20, y: lerp(30, 0, ak), s: lerp(0.9, 1, ak), o: clamp(ak * 1.5) });
+    }
+
+    // 5 — extensions & DRM
+    {
+      const a = SCENES.s5[0];
+      revealWords(s5Words, t, a + 0.2, 0.07);
+      const k = P(t, a + 0.3, a + 1.6, E.out5);
+      set($('s5-shot'), { x: lerp(-120, 0, k), o: k, s: lerp(0.95, 1, k) * (1 + P(t, a + 1.6, SCENES.s5[1], E.lin) * 0.03) });
+      chips.forEach((c, i) => {
+        const ck = P(t, a + 1.2 + i * 0.32, a + 2 + i * 0.32, E.back);
+        set(c, { x: lerp(120, 0, ck), o: clamp(ck * 1.5), s: lerp(0.9, 1, ck) });
+      });
+    }
+
+    // 6 — light / dark wipe
+    {
+      const a = SCENES.s6[0];
+      revealWords(s6Words, t, a + 0.2, 0.08);
+      const k = P(t, a + 0.2, a + 1.3, E.out5);
+      set($('s6-frame'), { y: lerp(60, 0, k), o: k });
+      // wipe dark -> light -> settle in the middle
+      const w1 = P(t, a + 1.4, a + 2.8, E.inOut);
+      const w2 = P(t, a + 3.2, a + 4.4, E.inOut);
+      const split = lerp(lerp(1300, 0, w1), 650, w2); // x position of the divider
+      $('s6-light').style.clipPath = `inset(0 0 0 ${split}px)`;
+      $('s6-light').style.opacity = 1;
+      $('s6-dark').style.opacity = 1;
+      $('s6-line').style.left = `${split - 2}px`;
+      $('s6-line').style.opacity = clamp(P(t, a + 1.3, a + 1.5) * (split > 2 && split < 1298 ? 1 : 0));
+    }
+
+    // 7 — outro
+    {
+      const a = SCENES.s7[0];
+      const lk = P(t, a + 0.2, a + 1.4, E.back);
+      set($('s7-logo'), { s: lerp(0.5, 1, lk), o: P(t, a + 0.2, a + 0.7), r: lerp(-90, 0, P(t, a + 0.2, a + 1.6, E.out5)) });
+      const nk = P(t, a + 0.7, a + 1.6, E.out5);
+      set($('s7-name'), { y: lerp(40, 0, nk), o: nk, blur: lerp(12, 0, nk) });
+      const gk = P(t, a + 1.3, a + 2.1, E.out5);
+      set($('s7-tag'), { y: lerp(24, 0, gk), o: gk });
+      const pk = P(t, a + 1.8, a + 2.7, E.out5);
+      set($('s7-platforms'), { y: lerp(24, 0, pk), o: pk });
+      const ck = P(t, a + 2.4, a + 3.3, E.back);
+      const pulse = 1 + Math.sin(Math.max(0, t - (a + 3.3)) * 3) * 0.015 * P(t, a + 3.3, a + 3.8);
+      set($('s7-cta-wrap'), { s: lerp(0.8, 1, ck) * pulse, o: clamp(ck * 1.5) });
+    }
+
+    // global fade in/out
+    $('fade').style.opacity = Math.max(1 - P(t, 0, 0.5, E.lin), P(t, DURATION - 0.7, DURATION, E.lin));
+  }
+
+  window.VIDEO = { FPS, DURATION, init, renderFrame };
+
+  // Real-time preview when opened directly in a browser.
+  if (!location.search.includes('render')) {
+    fetch('apps.json').then((r) => r.json()).then((apps) => {
+      init(apps);
+      const t0 = performance.now();
+      const loop = () => { renderFrame(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); };
+      loop();
+    }).catch(() => init([]));
+  }
+</script>
+</body>
+</html>

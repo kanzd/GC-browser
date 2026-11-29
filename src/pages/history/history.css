@@ -1,0 +1,13 @@
+.group { overflow: hidden; }
+.row { display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 8px 0 16px; border-top: 1px solid var(--line); }
+.row:first-child { border-top: 0; }
+.row:hover { background: var(--surface-2); }
+.time { color: var(--text-3); width: 62px; flex: none; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.fav { width: 16px; height: 16px; border-radius: 4px; flex: none; display: grid; place-items: center; font-size: 9.5px; font-weight: 700; color: #fff; }
+.row a { flex: 1; min-width: 0; display: flex; gap: 10px; align-items: baseline; color: var(--text); text-decoration: none; }
+.row a .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row a .h { color: var(--text-3); font-size: 12.5px; flex: none; }
+.row a:hover .t { text-decoration: underline; }
+.row .icon-btn { opacity: 0; }
+.row:hover .icon-btn { opacity: 1; }
+.row .icon-btn svg { width: 15px; height: 15px; }

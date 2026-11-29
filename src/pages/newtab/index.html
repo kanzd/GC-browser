@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' convertium://shared; img-src 'self' convertium://shared https: data:; script-src 'self'; style-src 'self' convertium://shared" />
+  <title>New Tab</title>
+  <link rel="icon" href="convertium://shared/logo.svg" />
+  <link rel="stylesheet" href="convertium://shared/base.css" />
+  <link rel="stylesheet" href="newtab.css" />
+</head>
+<body>
+  <main>
+    <div class="brand">
+      <img src="convertium://shared/logo.svg" alt="" width="44" height="44" />
+      <span class="wordmark">Convertium</span>
+    </div>
+
+    <form id="search" class="search big" autocomplete="off" role="search">
+      <svg class="i" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.5 3.5"/></svg>
+      <input id="q" type="text" placeholder="Search the web" aria-label="Search" spellcheck="false" />
+      <kbd id="engine"></kbd>
+    </form>
+
+    <p id="private-note" hidden>
+      <svg class="i" viewBox="0 0 20 20"><path d="M2.5 9h15M5 9l1.6-4.5h6.8L15 9"/><circle cx="6.2" cy="13" r="2.4"/><circle cx="13.8" cy="13" r="2.4"/><path d="M8.6 13h2.8"/></svg>
+      You're browsing privately. History, cookies and site data are deleted when you close this window.
+    </p>
+
+    <section class="apps-panel" aria-labelledby="apps-title">
+      <header>
+        <div>
+          <h2 id="apps-title">GetConvertor apps</h2>
+          <span id="apps-sub">Click any tool to open it in a new tab</span>
+        </div>
+        <nav id="filters" aria-label="Filter apps"></nav>
+      </header>
+      <div id="apps" class="apps"></div>
+    </section>
+
+    <section id="bookmarks-section" hidden>
+      <h2 class="section-title">Bookmarks</h2>
+      <div id="tiles" class="tiles"></div>
+    </section>
+  </main>
+  <script src="newtab.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' convertium://shared; img-src 'self' convertium://shared https: data:; script-src 'self'; style-src 'self' convertium://shared" />
+  <title>Extensions</title>
+  <link rel="icon" href="convertium://shared/logo.svg" />
+  <link rel="stylesheet" href="convertium://shared/base.css" />
+  <link rel="stylesheet" href="extensions.css" />
+</head>
+<body>
+  <header class="page-header">
+    <img src="convertium://shared/logo.svg" alt="" />
+    <h1>Extensions</h1>
+    <div class="grow"></div>
+    <a id="store" class="btn" href="https://chromewebstore.google.com/">
+      <svg class="i" viewBox="0 0 20 20"><path d="M10 4.5v11M4.5 10h11"/></svg>
+      Get extensions
+    </a>
+  </header>
+  <main class="content">
+    <p class="intro">Install extensions from the Chrome Web Store. They run in normal windows only, never in private windows.</p>
+    <div id="list"></div>
+  </main>
+  <script src="extensions.js"></script>
+</body>
+</html>

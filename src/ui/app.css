@@ -1,0 +1,33 @@
+html, body { background: var(--toolbar); }
+#titlebar {
+  position: relative;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 0 12px;
+  background: var(--toolbar);
+  border-bottom: 1px solid var(--line);
+  -webkit-app-region: drag;
+}
+body.darwin #titlebar { padding-left: 84px; }
+body.win32 #titlebar { padding-right: 146px; }
+.tile {
+  width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; flex: none; color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.15), 0 1px 2px rgba(0,0,0,.2);
+}
+.tile svg { width: 15px; height: 15px; stroke-width: 1.8; }
+.names { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
+#app-name { font-weight: 600; font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.by { color: var(--text-3); font-size: 12px; }
+.controls { display: flex; align-items: center; gap: 2px; -webkit-app-region: no-drag; }
+.divider { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
+#reload .i-stop { display: none; }
+#reload.loading .i-stop { display: block; }
+#reload.loading .i-reload { display: none; }
+#progress {
+  position: absolute; left: 0; bottom: -1px; height: 2px; width: 0; opacity: 0;
+  background: var(--app-color, var(--accent)); transition: width .6s ease, opacity .3s;
+}
+#progress.on { width: 75%; opacity: 1; transition: width 4s cubic-bezier(.1,.6,.2,1), opacity .2s; }
+#progress.done { width: 100%; opacity: 0; transition: width .2s, opacity .4s .2s; }

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' convertium://shared; img-src 'self' convertium://shared https: data:; script-src 'self'; style-src 'self' convertium://shared" />
+  <title>Settings</title>
+  <link rel="icon" href="convertium://shared/logo.svg" />
+  <link rel="stylesheet" href="convertium://shared/base.css" />
+  <link rel="stylesheet" href="settings.css" />
+</head>
+<body>
+  <header class="page-header">
+    <img src="convertium://shared/logo.svg" alt="" />
+    <h1>Settings</h1>
+  </header>
+  <main class="content">
+    <div class="section-title">Appearance</div>
+    <div class="card">
+      <div class="row">
+        <div class="label"><strong>Theme</strong><span>Match your system, or always use light or dark.</span></div>
+        <div class="segmented" id="theme">
+          <button data-value="system">System</button><button data-value="light">Light</button><button data-value="dark">Dark</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="label"><strong>Show bookmarks bar</strong><span>Shows your bookmarks below the address bar.</span></div>
+        <label class="switch"><input type="checkbox" id="showBookmarksBar" /><span></span></label>
+      </div>
+    </div>
+
+    <div class="section-title">Search &amp; startup</div>
+    <div class="card">
+      <div class="row">
+        <div class="label"><strong>Search engine</strong><span>Used for searches from the address bar.</span></div>
+        <select id="searchEngine"></select>
+      </div>
+      <div class="row">
+        <div class="label"><strong>On startup</strong><span>What to show when Convertium opens.</span></div>
+        <select id="startup">
+          <option value="newtab">Open the New Tab page</option>
+          <option value="restore">Continue where you left off</option>
+        </select>
+      </div>
+      <div class="row">
+        <div class="label"><strong>Home page</strong><span id="home-desc">Opened by the Home button and in new windows.</span></div>
+        <select id="homepage">
+          <option value="convertium://newtab/">New Tab page</option>
+          <option value="https://getconvertor.com">GetConvertor</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-title">Privacy</div>
+    <div class="card">
+      <div class="row">
+        <div class="label"><strong>Clear browsing history</strong><span>Removes the list of pages you've visited.</span></div>
+        <button class="btn secondary" data-clear="history">Clear history</button>
+      </div>
+      <div class="row">
+        <div class="label"><strong>Clear all browsing data</strong><span>History, cookies, cache and site data. Signs you out of most sites.</span></div>
+        <button class="btn danger" data-clear="all">Clear data</button>
+      </div>
+    </div>
+
+    <div class="section-title">Browser</div>
+    <div class="card">
+      <div class="row">
+        <div class="label"><strong>Default browser</strong><span>Open web links from other apps in Convertium.</span></div>
+        <button class="btn secondary" id="default-browser">Make default</button>
+      </div>
+      <div class="row">
+        <div class="label"><strong>Extensions</strong><span>Install and manage Chrome extensions.</span></div>
+        <a class="btn secondary" href="convertium://extensions/">Manage</a>
+      </div>
+    </div>
+
+    <div class="section-title" id="about">About</div>
+    <div class="card about">
+      <img src="convertium://shared/logo.svg" alt="" width="52" height="52" />
+      <div>
+        <strong>Convertium</strong>
+        <span id="version"></span>
+        <dl id="facts"></dl>
+      </div>
+    </div>
+  </main>
+  <div id="toast" role="status"></div>
+  <script src="settings.js"></script>
+</body>
+</html>

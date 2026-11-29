@@ -1,0 +1,10 @@
+body { display: grid; place-items: center; min-height: 100vh; }
+main { width: min(540px, 88vw); padding-bottom: 8vh; }
+.badge { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: var(--surface-2); color: var(--text-3); }
+.badge svg { width: 28px; height: 28px; }
+.badge.warn { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+h1 { font-size: 24px; font-weight: 650; letter-spacing: -0.015em; margin: 22px 0 8px; }
+p { color: var(--text-2); line-height: 1.55; margin: 0 0 12px; word-break: break-word; }
+ul { color: var(--text-2); padding-left: 20px; line-height: 1.75; margin: 0; }
+.actions { display: flex; gap: 10px; margin: 28px 0 22px; }
+code { color: var(--text-3); font-size: 12px; letter-spacing: .02em; }

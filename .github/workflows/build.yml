@@ -1,0 +1,79 @@
+name: Build Convertium
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+# Signing is driven entirely by repository secrets. Any that are missing are
+# skipped, so the workflow still produces (unsigned) installers.
+#
+#   Windows code signing:   WIN_CSC_LINK (base64 .pfx), WIN_CSC_KEY_PASSWORD
+#   macOS code signing:     CSC_LINK (base64 Developer ID .p12), CSC_KEY_PASSWORD
+#   macOS notarization:     APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID
+#   Widevine VMP (castLabs): EVS_ACCOUNT_NAME, EVS_PASSWD
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: --win
+          - os: macos-latest
+            args: --mac
+          - os: ubuntu-latest
+            args: --linux
+    runs-on: ${{ matrix.os }}
+    env:
+      EVS_ACCOUNT_NAME: ${{ secrets.EVS_ACCOUNT_NAME }}
+      EVS_PASSWD: ${{ secrets.EVS_PASSWD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Log in to castLabs EVS (Widevine VMP signing)
+        if: matrix.os != 'ubuntu-latest' && env.EVS_ACCOUNT_NAME != ''
+        shell: bash
+        run: |
+          python -m pip install --upgrade castlabs-evs
+          python -m castlabs_evs.account -n refresh -A "$EVS_ACCOUNT_NAME" -P "$EVS_PASSWD"
+          echo "CONVERTIUM_REQUIRE_VMP=1" >> "$GITHUB_ENV"
+
+      - name: Package
+        shell: bash
+        run: |
+          # Don't let electron-builder pick up random keychain identities when no cert is configured.
+          if [ -z "$CSC_LINK" ] && [ -z "$WIN_CSC_LINK" ]; then export CSC_IDENTITY_AUTO_DISCOVERY=false; fi
+          npx electron-builder ${{ matrix.args }} --publish never
+        env:
+          PYTHON: python
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: convertium-${{ matrix.os }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.zip
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.rpm

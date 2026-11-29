@@ -1,0 +1,157 @@
+{
+  "name": "convertium",
+  "productName": "Convertium",
+  "version": "1.0.0",
+  "description": "Convertium \u2014 a fast, private, Chromium-based browser by GetConvertor",
+  "main": "src/main/main.js",
+  "author": "GetConvertor",
+  "license": "MIT",
+  "homepage": "https://getconvertor.com",
+  "scripts": {
+    "start": "node scripts/start.js",
+    "icon": "electron scripts/make-icon.js",
+    "dist": "electron-builder",
+    "dist:linux": "electron-builder --linux",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "vmp:dev": "python3 -m castlabs_evs.vmp sign-pkg node_modules/electron/dist",
+    "video": "electron scripts/render-video.js"
+  },
+  "build": {
+    "appId": "com.getconvertor.convertium",
+    "productName": "Convertium",
+    "copyright": "Copyright \u00a9 2026 GetConvertor",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "icon": "build/icon.png",
+    "protocols": [
+      {
+        "name": "Web",
+        "schemes": [
+          "http",
+          "https"
+        ]
+      }
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "html",
+          "htm"
+        ],
+        "name": "HTML Document",
+        "role": "Viewer"
+      },
+      {
+        "ext": "pdf",
+        "name": "PDF Document",
+        "role": "Viewer"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signtoolOptions": {
+        "publisherName": "GetConvertor",
+        "signingHashAlgorithms": [
+          "sha256"
+        ],
+        "rfc3161TimeStampServer": "http://timestamp.digicert.com"
+      }
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Convertium"
+    },
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "notarize": true,
+      "extendInfo": {
+        "NSCameraUsageDescription": "Websites you visit can ask to use your camera.",
+        "NSMicrophoneUsageDescription": "Websites you visit can ask to use your microphone.",
+        "NSLocationUsageDescription": "Websites you visit can ask for your location.",
+        "NSLocationWhenInUseUsageDescription": "Websites you visit can ask for your location."
+      }
+    },
+    "linux": {
+      "category": "Network;WebBrowser",
+      "target": [
+        "AppImage",
+        "deb",
+        "rpm"
+      ],
+      "maintainer": "GetConvertor",
+      "mimeTypes": [
+        "text/html",
+        "x-scheme-handler/http",
+        "x-scheme-handler/https"
+      ],
+      "desktop": {
+        "entry": {
+          "Name": "Convertium",
+          "Comment": "Browse the web"
+        }
+      },
+      "syncDesktopName": true
+    },
+    "electronDownload": {
+      "mirror": "https://github.com/castlabs/electron-releases/releases/download/"
+    },
+    "afterPack": "scripts/after-pack.js",
+    "afterSign": "scripts/after-sign.js"
+  },
+  "devDependencies": {
+    "electron": "github:castlabs/electron-releases#v45.2.1+wvcus",
+    "electron-builder": "^26.18.0"
+  },
+  "allowScripts": {
+    "electron": true
+  },
+  "desktopName": "convertium.desktop",
+  "dependencies": {
+    "electron-chrome-extensions": "^4.10.0",
+    "electron-chrome-web-store": "^0.13.0"
+  }
+}

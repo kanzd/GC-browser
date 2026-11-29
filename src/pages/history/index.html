@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' convertium://shared; img-src 'self' convertium://shared https: data:; script-src 'self'; style-src 'self' convertium://shared" />
+  <title>History</title>
+  <link rel="icon" href="convertium://shared/logo.svg" />
+  <link rel="stylesheet" href="convertium://shared/base.css" />
+  <link rel="stylesheet" href="history.css" />
+</head>
+<body>
+  <header class="page-header">
+    <img src="convertium://shared/logo.svg" alt="" />
+    <h1>History</h1>
+    <div class="grow"></div>
+    <label class="search">
+      <svg class="i" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.5 3.5"/></svg>
+      <input id="q" type="search" placeholder="Search history" spellcheck="false" aria-label="Search history" />
+    </label>
+    <button id="clear" class="btn danger">Clear history</button>
+  </header>
+  <main id="list" class="content"></main>
+  <script src="history.js"></script>
+</body>
+</html>
