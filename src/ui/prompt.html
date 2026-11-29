@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'" />
+<title>Prompt</title>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; }
+  body { margin: 0; padding: 18px 20px; background: Canvas; color: CanvasText; font-size: 13.5px; }
+  #msg { margin: 0 0 12px; white-space: pre-wrap; max-height: 62px; overflow: auto; }
+  input { width: 100%; box-sizing: border-box; height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); background: Field; color: FieldText; font: inherit; outline: 0; }
+  input:focus { border-color: #e8590c; box-shadow: 0 0 0 3px rgba(232, 89, 12, .18); }
+  .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  button { height: 32px; padding: 0 16px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  button.primary { background: #e8590c; border-color: #e8590c; color: #fff; font-weight: 600; }
+</style>
+</head>
+<body>
+  <p id="msg"></p>
+  <form id="f"><input id="v" autocomplete="off" />
+    <div class="row"><button type="button" id="cancel">Cancel</button><button class="primary">OK</button></div>
+  </form>
+  <script>
+    const q = new URLSearchParams(location.search);
+    document.getElementById('msg').textContent = q.get('message') || '';
+    const v = document.getElementById('v');
+    v.value = q.get('value') || '';
+    v.focus(); v.select();
+    document.getElementById('f').addEventListener('submit', (e) => { e.preventDefault(); promptApi.done(v.value); });
+    document.getElementById('cancel').addEventListener('click', () => promptApi.done(null));
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') promptApi.done(null); });
+  </script>
+</body>
+</html>

@@ -2,7 +2,7 @@
   "name": "convertium",
   "productName": "Convertium",
   "version": "1.0.0",
-  "description": "Convertium \u2014 a fast, private, Chromium-based browser by GetConvertor",
+  "description": "Convertium — a fast, private, Chromium-based browser by GetConvertor",
   "main": "src/main/main.js",
   "author": "GetConvertor",
   "license": "MIT",
@@ -20,7 +20,7 @@
   "build": {
     "appId": "com.getconvertor.convertium",
     "productName": "Convertium",
-    "copyright": "Copyright \u00a9 2026 GetConvertor",
+    "copyright": "Copyright © 2026 GetConvertor",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -151,6 +151,8 @@
   },
   "desktopName": "convertium.desktop",
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "adm-zip": "^0.5.18",
     "electron-chrome-extensions": "^4.10.0",
     "electron-chrome-web-store": "^0.13.0"
   }

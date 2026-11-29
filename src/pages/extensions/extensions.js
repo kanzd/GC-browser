@@ -24,7 +24,10 @@
       img.src = `/api/extension-icon?id=${encodeURIComponent(x.id)}`;
       img.onerror = () => { const ph = el('div', 'ph'); ph.innerHTML = PUZZLE; img.replaceWith(ph); };
       const info = el('div');
-      info.append(el('h3', null, x.name), el('span', 'ver', `Version ${x.version}`), el('p', null, x.description));
+      const h = el('h3', null, x.name);
+      if (x.manifestVersion === 2) h.append(el('span', 'mv', 'MV2'));
+      if (x.local) h.append(el('span', 'mv', 'local'));
+      info.append(h, el('span', 'ver', `Version ${x.version}`), el('p', null, x.description));
       top.append(img, info);
       const actions = el('div', 'actions');
       actions.append(el('span', 'id', x.id));
@@ -43,6 +46,15 @@
       card.append(top, actions);
       list.append(card);
     }
+  }
+  const msg = document.getElementById('install-msg');
+  for (const [btn, route] of [['install-file', 'install-file'], ['load-unpacked', 'load-unpacked']]) {
+    document.getElementById(btn).addEventListener('click', async () => {
+      const r = await (await fetch(`/api/extensions/${route}`, { method: 'POST' })).json();
+      if (!r.ok) { msg.hidden = false; msg.textContent = r.error; msg.style.color = 'var(--danger)'; return; }
+      if (r.installed) { msg.hidden = false; msg.style.color = ''; msg.textContent = `Installed ${r.installed.name} ${r.installed.version} (Manifest V${r.installed.manifestVersion}).`; }
+      load();
+    });
   }
   load();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });

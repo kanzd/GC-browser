@@ -39,7 +39,7 @@
       </div>
 
       <form id="omnibox" autocomplete="off">
-        <span id="site-icon" title="">
+        <span id="site-icon" title="" role="button" tabindex="-1">
           <svg class="i-search" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.5 3.5"/></svg>
           <svg class="i-lock" viewBox="0 0 20 20"><rect x="4.5" y="9" width="11" height="7.5" rx="1.8"/><path d="M7 9V7a3 3 0 0 1 6 0v2"/></svg>
           <svg class="i-info" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.8"/><path d="M10 9v4.5M10 6.5v.3"/></svg>
@@ -57,6 +57,9 @@
 
       <div class="tool-group">
         <browser-action-list id="actions" alignment="bottom left"></browser-action-list>
+        <button id="devhub" class="icon-btn" title="Developer Hub (Ctrl+Shift+E)" aria-label="Developer Hub">
+          <svg viewBox="0 0 20 20"><path d="m7 6-4 4 4 4M13 6l4 4-4 4"/><path d="M11 4.5 9 15.5"/></svg>
+        </button>
         <button id="extensions" class="icon-btn" title="Extensions" aria-label="Extensions">
           <svg viewBox="0 0 20 20"><path d="M8 3.5h1.2a1.6 1.6 0 0 1 3.2 0h2.1v3.3a1.6 1.6 0 0 1 0 3.2v3.5h-3.3a1.6 1.6 0 0 0-3.2 0H4.5V10a1.6 1.6 0 0 0 0-3.2V3.5z"/></svg>
         </button>

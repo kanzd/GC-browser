@@ -12,9 +12,23 @@ const DEFAULTS = {
   bookmarks: [],
   history: [],
   session: [], // [[url, url, ...], ...] one array per window
+  // Performance
+  efficiencyMode: 'auto', // auto (on for low-end devices) | on | off
+  sleepAfter: 'auto', // minutes of inactivity before a background tab sleeps: auto | 5 | 15 | 30 | 60 | never
+  hardwareAcceleration: true,
+  reduceMotion: false,
+  // Compatibility
+  backspaceBack: false, // legacy: Backspace navigates back
+  siteCompat: {}, // host -> user-agent profile id (see legacy.js)
+  localExtensions: [], // [{ path, source: 'unpacked' | 'file' }] extensions not from the Web Store
+  // AI assistant (API key is stored encrypted, see ai.js)
+  ai: { provider: 'anthropic', baseUrl: '', model: '', apiKeyEnc: '' },
 };
 
-const SETTING_KEYS = new Set(['searchEngine', 'homepage', 'theme', 'startup', 'showBookmarksBar']);
+const SETTING_KEYS = new Set([
+  'searchEngine', 'homepage', 'theme', 'startup', 'showBookmarksBar',
+  'efficiencyMode', 'sleepAfter', 'hardwareAcceleration', 'reduceMotion', 'backspaceBack',
+]);
 const MAX_HISTORY = 5000;
 
 class Store {

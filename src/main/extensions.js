@@ -7,6 +7,8 @@ const { dialog, BrowserWindow } = require('electron');
 const { ElectronChromeExtensions } = require('electron-chrome-extensions');
 const { installChromeWebStore, uninstallExtension } = require('electron-chrome-web-store');
 const { APP_NAME } = require('./constants');
+const compat = require('./extension-compat');
+const localExt = require('./local-extensions');
 
 const PERMISSION_TEXT = {
   tabs: 'Read your browsing history',
@@ -40,7 +42,10 @@ function describePermissions(manifest) {
   return [...lines];
 }
 
-async function setupExtensions(ses, impl) {
+async function setupExtensions(ses, impl, compatDeps = {}) {
+  // Fills in Chrome APIs Electron lacks. Must come before ElectronChromeExtensions,
+  // which freezes the `chrome` object in extension contexts.
+  compat.setupExtensionCompat(ses, compatDeps);
   const extensions = new ElectronChromeExtensions({ session: ses, ...impl });
   ElectronChromeExtensions.handleCRXProtocol(ses);
 
@@ -80,6 +85,9 @@ async function setupExtensions(ses, impl) {
         version: e.version,
         description: e.manifest.description || '',
         hasOptions: !!(e.manifest.options_page || e.manifest.options_ui?.page),
+        hasSidePanel: compat.hasSidePanel(e),
+        manifestVersion: e.manifest.manifest_version,
+        local: localExt.isLocal(e.path),
         optionsUrl: e.manifest.options_ui?.page || e.manifest.options_page
           ? `chrome-extension://${e.id}/${e.manifest.options_ui?.page || e.manifest.options_page}`
           : null,
@@ -95,6 +103,9 @@ async function setupExtensions(ses, impl) {
     },
     async remove(id) {
       if (!id) return;
+      compat.forget(id);
+      const found = sessionExtensions.getExtension(id);
+      if (found && localExt.forgetPath(found.path)) { sessionExtensions.removeExtension(id); return; }
       try {
         await uninstallExtension(id, { session: ses });
       } catch {
@@ -104,4 +115,4 @@ async function setupExtensions(ses, impl) {
   };
 }
 
-module.exports = { setupExtensions };
+module.exports = { setupExtensions, openSidePanel: (id) => compat.openSidePanel(id) };

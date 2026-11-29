@@ -50,6 +50,75 @@
       </div>
     </div>
 
+    <div class="section-title" id="ai">AI assistant</div>
+    <div class="card">
+      <div class="row">
+        <div class="label"><strong>Model provider</strong><span>Used by the Developer Hub to explain errors and API responses. Cloud or local — your choice.</span></div>
+        <select id="ai-provider"></select>
+      </div>
+      <div class="row" id="ai-url-row">
+        <div class="label"><strong>Server URL</strong><span id="ai-url-hint">The API base URL.</span></div>
+        <input id="ai-url" class="text" spellcheck="false" />
+      </div>
+      <div class="row" id="ai-key-row">
+        <div class="label"><strong>API key</strong><span id="ai-key-hint">Encrypted with your system keychain. Never leaves this device except to the provider.</span></div>
+        <div class="inline"><input id="ai-key" class="text" type="password" autocomplete="off" spellcheck="false" /><button class="btn secondary" id="ai-key-clear" hidden>Remove</button></div>
+      </div>
+      <div class="row">
+        <div class="label"><strong>Model</strong><span>Pick from the provider's list or type a model name.</span></div>
+        <div class="inline"><input id="ai-model" class="text" list="ai-models" spellcheck="false" /><datalist id="ai-models"></datalist><button class="btn secondary" id="ai-load-models">Load models</button></div>
+      </div>
+      <div class="row">
+        <div class="label"><strong>Connection</strong><span id="ai-status">Not tested yet.</span></div>
+        <div class="inline"><button class="btn secondary" id="ai-save">Save</button><button class="btn" id="ai-test">Test connection</button></div>
+      </div>
+    </div>
+
+    <div class="section-title" id="perf">Performance</div>
+    <div class="card">
+      <div class="row">
+        <div class="label"><strong>Efficiency mode</strong><span id="perf-device">Lighter rendering, shared processes and smaller caches for low-end devices.</span></div>
+        <select id="efficiencyMode">
+          <option value="auto">Automatic (low-end devices)</option><option value="on">Always on</option><option value="off">Off</option>
+        </select>
+      </div>
+      <div class="row">
+        <div class="label"><strong>Sleeping tabs</strong><span>Background tabs you haven't used are put to sleep to free memory. They reload when you return.</span></div>
+        <select id="sleepAfter">
+          <option value="auto">Automatic</option><option value="5">After 5 minutes</option><option value="15">After 15 minutes</option>
+          <option value="30">After 30 minutes</option><option value="60">After 1 hour</option><option value="never">Never</option>
+        </select>
+      </div>
+      <div class="row">
+        <div class="label"><strong>Use hardware acceleration</strong><span>Turn off if pages flicker or the browser crashes on older graphics drivers.</span></div>
+        <label class="switch"><input type="checkbox" id="hardwareAcceleration" /><span></span></label>
+      </div>
+      <div class="row">
+        <div class="label"><strong>Reduce motion</strong><span>Turns off interface animations. Always on in efficiency mode.</span></div>
+        <label class="switch"><input type="checkbox" id="reduceMotion" /><span></span></label>
+      </div>
+      <div class="row" id="restart-row" hidden>
+        <div class="label"><strong>Restart required</strong><span>Some changes take effect after restarting Convertium.</span></div>
+        <button class="btn" id="relaunch">Restart now</button>
+      </div>
+    </div>
+
+    <div class="section-title" id="compat">Compatibility</div>
+    <div class="card">
+      <div class="row">
+        <div class="label"><strong>Older websites</strong><span>For a site that says your browser isn't supported, click the icon left of the address and choose <em>Compatibility Mode</em>. Convertium also supports <code>prompt()</code> and <code>showModalDialog()</code>, which modern Chromium removed.</span></div>
+      </div>
+      <div class="row">
+        <div class="label"><strong>Backspace goes back</strong><span>Classic browser behaviour: press Backspace (outside text fields) to go back.</span></div>
+        <label class="switch"><input type="checkbox" id="backspaceBack" /><span></span></label>
+      </div>
+      <div id="compat-sites"></div>
+      <div class="row">
+        <div class="label"><strong>Older extensions</strong><span>Install Manifest V2 or other extensions from a .crx / .zip file or a folder.</span></div>
+        <a class="btn secondary" href="convertium://extensions/">Manage extensions</a>
+      </div>
+    </div>
+
     <div class="section-title">Privacy</div>
     <div class="card">
       <div class="row">

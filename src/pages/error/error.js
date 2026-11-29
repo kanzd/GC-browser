@@ -35,6 +35,14 @@
   document.getElementById('code').textContent = desc;
 
   document.getElementById('retry').addEventListener('click', () => { if (url) location.href = url; });
+  if (isCert && url) {
+    document.getElementById('unsafe-wrap').hidden = false;
+    document.getElementById('unsafe').addEventListener('click', async (e) => {
+      e.preventDefault();
+      await fetch(`/api/cert-allow?url=${encodeURIComponent(url)}`, { method: 'POST' });
+      location.href = url;
+    });
+  }
   document.getElementById('back').addEventListener('click', () => history.back());
   if (code === -106) window.addEventListener('online', () => { location.href = url; });
 })();

@@ -52,8 +52,9 @@
       tabEls.set(t.id, el);
     }
     el.classList.toggle('active', t.id === state.activeId);
+    el.classList.toggle('sleeping', !!t.sleeping);
     el.setAttribute('aria-selected', String(t.id === state.activeId));
-    el.title = t.url ? `${t.title}\n${t.url}` : t.title;
+    el.title = (t.url ? `${t.title}\n${t.url}` : t.title) + (t.sleeping ? '\n(sleeping — saving memory)' : '');
 
     const title = el.querySelector('.title');
     if (title.textContent !== t.title) title.textContent = t.title;
@@ -221,6 +222,10 @@
   els.star.addEventListener('click', () => cv.send('bookmark:toggle'));
   $('menu').addEventListener('click', () => cv.send('menu:main'));
   $('extensions').addEventListener('click', () => cv.send('menu:extensions'));
+  $('devhub').addEventListener('click', () => cv.send('devhub:toggle'));
+  els.siteIcon.addEventListener('mousedown', (e) => { e.preventDefault(); cv.send('site:menu'); });
+  cv.on('devhub:state', ({ open }) => $('devhub').classList.toggle('on', open));
+  cv.on('ui:prefs', (p) => document.body.classList.toggle('reduce-motion', !!p.reduceMotion));
   els.downloads.addEventListener('click', () => { els.downloads.classList.remove('done'); cv.send('menu:downloads'); });
   $('crash-reload').addEventListener('click', () => cv.send('nav:reload'));
 

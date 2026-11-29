@@ -488,3 +488,19 @@ body.private #extensions, body.private browser-action-list { display: none; }
   color: #fff;
   font-weight: 600;
 }
+
+/* Sleeping tabs (memory saver) */
+.tab.sleeping:not(.active) .favicon, .tab.sleeping:not(.active) .title { opacity: 0.55; }
+.tab.sleeping:not(.active) .favicon img { filter: grayscale(1); }
+
+/* Developer Hub toggle */
+#devhub.on { color: var(--accent); background: var(--accent-soft); }
+
+/* Site icon opens the site menu */
+#site-icon { cursor: pointer; border-radius: 50%; height: 24px; width: 24px; margin-left: -3px; }
+#site-icon:hover { background: var(--hover); }
+
+/* Reduced motion (setting, or automatic in efficiency mode) */
+body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
+  transition: none !important; animation-duration: 0.001s !important; animation-iteration-count: 1 !important;
+}

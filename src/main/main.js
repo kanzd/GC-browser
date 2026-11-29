@@ -12,14 +12,21 @@ const fs = require('fs');
 const { pathToFileURL } = require('url');
 const { Store } = require('./store');
 const { registerProtocol } = require('./internal-pages');
-const { setupExtensions } = require('./extensions');
+const { setupExtensions, openSidePanel } = require('./extensions');
+const extensionCompat = require('./extension-compat');
 const { APPS, getApp } = require('./apps');
 const appWindows = require('./app-window');
+const perf = require('./perf');
+const legacy = require('./legacy');
+const ai = require('./ai');
+const devhub = require('./devhub');
+const workspace = require('./workspace');
+const localExt = require('./local-extensions');
 const C = require('./constants');
 
 const {
   APP_NAME, BRAND_URL, SCHEME, NEWTAB_URL, HISTORY_URL, SETTINGS_URL, EXTENSIONS_URL,
-  WEB_STORE_URL, ICON, SEARCH_ENGINES, CHROME_COLORS, isMac, isWin,
+  WEB_STORE_URL, ICON, SEARCH_ENGINES, CHROME_COLORS, SLEEP_URL, isMac, isWin,
 } = C;
 
 // castLabs "Electron for Content Security" exposes `components` (Widevine CDM).
@@ -29,6 +36,8 @@ const components = electron.components;
 app.setName(APP_NAME);
 // Optional separate profile directory (testing, multiple profiles).
 if (process.env.CONVERTIUM_PROFILE) app.setPath('userData', path.resolve(process.env.CONVERTIUM_PROFILE));
+// Low-end device tuning (Chromium switches must be set before 'ready').
+perf.applyStartupFlags(app);
 protocol.registerSchemesAsPrivileged([
   { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
@@ -61,7 +70,7 @@ function toUrl(input) {
 }
 
 function displayUrl(url) {
-  if (!url || url.startsWith(NEWTAB_URL)) return '';
+  if (!url || url.startsWith(NEWTAB_URL) || url.startsWith(SLEEP_URL)) return '';
   if (url.startsWith(`${SCHEME}://error/`)) {
     try { return new URL(url).searchParams.get('url') || url; } catch { return url; }
   }
@@ -200,10 +209,19 @@ const pageHooks = {
   clearData: (all) => clearBrowsingData(all),
   makeDefault: () => makeDefault(),
   openUrl: (url) => { if (url && /^(https?|chrome-extension):/.test(url)) openUrlSomewhere(url); },
+  performance: () => ({ ...perf.deviceInfo(), efficient: perf.isEfficient(), sleepAfter: perf.sleepAfterMinutes(store.get('sleepAfter')) }),
+  relaunch: () => { saveSession(); store.flush(); app.relaunch(); app.quit(); },
+  ai,
+  siteCompat: () => ({ sites: store.get('siteCompat') || {}, profiles: Object.fromEntries(Object.entries(legacy.PROFILES).map(([k, v]) => [k, v.name])) }),
+  setSiteCompat: (host, id) => legacy.setSiteProfile(String(host || '').toLowerCase(), id),
+  allowCertificate: (url) => legacy.allowCertificate(legacy.hostOf(url)),
+  installExtensionFile: () => localExt.installFromFile(session.defaultSession, BrowserWindow.getFocusedWindow()),
+  loadUnpackedExtension: () => localExt.loadUnpacked(session.defaultSession, BrowserWindow.getFocusedWindow()),
 };
 
 function setupSession(ses, isPrivate) {
   registerProtocol(ses, isPrivate, pageHooks);
+  legacy.attachSession(ses);
   const decisions = new Map(); // `${origin}|${permission}` -> boolean
 
   ses.setPermissionRequestHandler(async (wc, permission, callback, details) => {
@@ -277,7 +295,7 @@ function saveSession() {
   if (!store) return;
   const wins = [...controllers.values()]
     .filter((c) => !c.isPrivate && !c.destroyed && !c.closing)
-    .map((c) => c.order.map((id) => c.tabs.get(id).view.webContents.getURL()).filter((u) => u && !u.startsWith(`${SCHEME}://error`)))
+    .map((c) => c.order.map((id) => c.tabUrl(c.tabs.get(id))).filter((u) => u && !u.startsWith(`${SCHEME}://error`)))
     .filter((urls) => urls.length);
   // Closing the last window keeps the previous snapshot so it can be restored.
   if (wins.length) store.set('session', wins);
@@ -363,6 +381,8 @@ class BrowserWin {
   dispose() {
     this.destroyed = true;
     controllers.delete(this.win.id);
+    this.devhub?.dispose();
+    this.devhub = null;
     for (const tab of this.tabs.values()) {
       if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close();
     }
@@ -373,7 +393,9 @@ class BrowserWin {
   onUiReady() {
     if (this.uiReady) return;
     this.uiReady = true;
-    this.pendingUrls.forEach((u, i) => this.newTab(u, { active: i === 0 }));
+    // Only the first tab loads now; the rest load when first opened (saves memory on restore).
+    this.pendingUrls.forEach((u, i) => this.newTab(u, { active: i === 0, lazy: i > 0 }));
+    this.sendUi('ui:prefs', uiPrefs());
     this.sendUi('downloads:state', downloadsSnapshot());
     this.sendBookmarks();
   }
@@ -397,7 +419,12 @@ class BrowserWin {
     return this.tabs.get(this.activeId) || null;
   }
 
-  newTab(url = NEWTAB_URL, { active = true, index } = {}) {
+  // Real URL of a tab, even if it is asleep or hasn't loaded yet.
+  tabUrl(tab) {
+    return tab.sleeping?.url || tab.pendingUrl || tab.view.webContents.getURL() || tab.url;
+  }
+
+  newTab(url = NEWTAB_URL, { active = true, index, lazy = false } = {}) {
     const view = new WebContentsView({
       webPreferences: {
         session: this.session,
@@ -409,7 +436,7 @@ class BrowserWin {
     });
     view.setBackgroundColor(nativeTheme.shouldUseDarkColors ? '#1b1c20' : '#ffffff');
     const wc = view.webContents;
-    const tab = { id: wc.id, view, title: 'New Tab', url, favicon: null, loading: true, audible: false, crashed: false };
+    const tab = { id: wc.id, view, title: 'New Tab', url, favicon: null, loading: true, audible: false, crashed: false, lastActive: Date.now() };
     this.tabs.set(tab.id, tab);
     const at = index ?? (this.active ? this.order.indexOf(this.activeId) + 1 : this.order.length);
     this.order.splice(Math.min(at, this.order.length), 0, tab.id);
@@ -419,10 +446,45 @@ class BrowserWin {
       this.suppressSelect = true;
       try { ext.extensions.addTab(wc, this.win); } finally { this.suppressSelect = false; }
     }
-    wc.loadURL(toUrl(url));
+    if (lazy && !(active || !this.activeId)) {
+      tab.pendingUrl = toUrl(url);
+      tab.loading = false;
+      tab.title = displayUrl(tab.pendingUrl) ? hostOf(tab.pendingUrl) : 'New Tab';
+    } else {
+      wc.loadURL(toUrl(url));
+    }
     if (active || !this.activeId) this.activate(tab.id);
     else this.sendState();
     return tab;
+  }
+
+  // Sleeping tabs: navigate a background tab to a tiny internal page so its
+  // renderer process (and memory) is released; restore on activation.
+  sleepTab(tab) {
+    if (!tab || tab.id === this.activeId || tab.sleeping || tab.pendingUrl || tab.audible || tab.loading) return false;
+    const wc = tab.view.webContents;
+    const url = wc.getURL();
+    if (!/^(https?|file):/.test(url) || (this.devhub?.open && this.devhub.wc === wc)) return false;
+    tab.sleeping = { url, title: tab.title, favicon: tab.favicon };
+    wc.loadURL(SLEEP_URL);
+    this.sendState();
+    return true;
+  }
+
+  wakeTab(tab) {
+    const wc = tab.view.webContents;
+    if (tab.pendingUrl) {
+      const u = tab.pendingUrl;
+      tab.pendingUrl = null;
+      wc.loadURL(u);
+      return;
+    }
+    if (!tab.sleeping) return;
+    const { url } = tab.sleeping;
+    tab.sleeping = null;
+    const nh = wc.navigationHistory;
+    const i = nh.getActiveIndex();
+    if (i > 0 && nh.getEntryAtIndex(i - 1)?.url === url) { tab.dropSleepEntry = true; nh.goBack(); } else wc.loadURL(url);
   }
 
   wireTab(tab) {
@@ -430,11 +492,12 @@ class BrowserWin {
     attachShortcuts(wc);
 
     wc.on('page-title-updated', (_e, title) => {
+      if (tab.sleeping) return;
       tab.title = title;
       if (!this.isPrivate) store.updateHistoryTitle(wc.getURL(), title);
       this.sendState();
     });
-    wc.on('page-favicon-updated', (_e, favicons) => { tab.favicon = favicons[0] || null; this.sendState(); });
+    wc.on('page-favicon-updated', (_e, favicons) => { if (tab.sleeping) return; tab.favicon = favicons[0] || null; this.sendState(); });
     wc.on('did-start-loading', () => {
       tab.loading = true;
       if (tab.crashed) { tab.crashed = false; this.layout(); }
@@ -442,9 +505,14 @@ class BrowserWin {
     });
     wc.on('did-stop-loading', () => { tab.loading = false; tab.url = wc.getURL(); this.sendState(); });
     wc.on('did-start-navigation', (details) => {
-      if (details.isMainFrame && !details.isSameDocument) tab.favicon = null;
+      if (!details.isMainFrame || details.isSameDocument) return;
+      if (!details.url.startsWith(SLEEP_URL)) tab.favicon = null;
+      // Per-site compatibility mode: also make navigator.userAgent match.
+      const ua = legacy.userAgentFor(details.url);
+      if (ua || tab.uaOverride) { wc.setUserAgent(ua || app.userAgentFallback); tab.uaOverride = !!ua; }
     });
     const onNav = (url) => {
+      if (url.startsWith(SLEEP_URL)) return;
       tab.url = url;
       if (!this.isPrivate) { store.addHistory(url, wc.getTitle()); saveSessionSoon(); }
       this.sendState();
@@ -460,6 +528,12 @@ class BrowserWin {
       wc.loadURL(`${SCHEME}://error/?${new URLSearchParams({ url, code: String(code), desc })}`);
     });
     wc.on('did-finish-load', () => {
+      if (tab.dropSleepEntry) {
+        // Woken from sleep: remove the sleeping page from forward history.
+        tab.dropSleepEntry = false;
+        const nh = wc.navigationHistory;
+        try { const i = nh.getActiveIndex(); if (nh.getEntryAtIndex(i + 1)?.url.startsWith(SLEEP_URL)) nh.removeEntryAtIndex(i + 1); } catch { /* ignore */ }
+      }
       // Drop the blank failed entry so "Back" from an error page works naturally.
       if (!wc.getURL().startsWith(`${SCHEME}://error`) || !tab.failedUrl) return;
       const nh = wc.navigationHistory;
@@ -512,9 +586,13 @@ class BrowserWin {
       prev.view.webContents.stopFindInPage('clearSelection');
       this.win.contentView.removeChildView(prev.view);
     }
+    if (prev) prev.lastActive = Date.now();
     this.activeId = id;
+    tab.lastActive = Date.now();
     this.win.contentView.addChildView(tab.view);
     this.layout();
+    if (tab.sleeping || tab.pendingUrl) this.wakeTab(tab);
+    this.devhub?.onTabChanged(tab.view.webContents);
     if (!this.isPrivate && ext) ext.extensions.selectTab(tab.view.webContents);
     if (!displayUrl(tab.url)) this.sendUi('ui:focus-address');
     else tab.view.webContents.focus();
@@ -525,7 +603,8 @@ class BrowserWin {
     const tab = this.tabs.get(id);
     if (!tab) return;
     const idx = this.order.indexOf(id);
-    const url = tab.view.webContents.getURL();
+    const url = this.tabUrl(tab);
+    this.devhub?.onTabClosed(id);
     if (url && !url.startsWith(NEWTAB_URL)) {
       this.closedTabs.push({ url, index: idx });
       if (this.closedTabs.length > 25) this.closedTabs.shift();
@@ -576,8 +655,16 @@ class BrowserWin {
     if (!tab || this.destroyed) return;
     const [width, height] = this.win.getContentSize();
     tab.view.setVisible(!tab.crashed);
-    if (this.htmlFullscreen) tab.view.setBounds({ x: 0, y: 0, width, height });
-    else tab.view.setBounds({ x: 0, y: this.chromeHeight, width, height: Math.max(0, height - this.chromeHeight) });
+    if (this.htmlFullscreen) { tab.view.setBounds({ x: 0, y: 0, width, height }); return; }
+    const dock = this.devhub?.open ? this.devhub.width : 0;
+    const h = Math.max(0, height - this.chromeHeight);
+    tab.view.setBounds({ x: 0, y: this.chromeHeight, width: width - dock, height: h });
+    if (dock) this.devhub.layout(width - dock, this.chromeHeight, h);
+  }
+
+  toggleDevHub(force) {
+    if (!this.devhub) this.devhub = devhub.create(this);
+    this.devhub.toggle(force);
   }
 
   navigate(input) {
@@ -592,15 +679,16 @@ class BrowserWin {
     const tabs = this.order.map((id) => {
       const t = this.tabs.get(id);
       const wc = t.view.webContents;
-      const url = t.url || wc.getURL();
+      const url = t.sleeping?.url || t.pendingUrl || t.url || wc.getURL();
       return {
         id,
-        title: t.title || displayUrl(url) || 'New Tab',
+        sleeping: !!(t.sleeping || t.pendingUrl),
+        title: t.sleeping?.title || t.title || displayUrl(url) || 'New Tab',
         url: displayUrl(url),
         internal: url.startsWith(`${SCHEME}://`) && !url.startsWith(`${SCHEME}://error`),
         secure: url.startsWith('https://'),
-        favicon: t.favicon,
-        loading: t.loading,
+        favicon: t.sleeping ? t.sleeping.favicon : t.favicon,
+        loading: t.loading && !t.sleeping,
         crashed: t.crashed,
         audible: t.audible,
         muted: wc.isAudioMuted(),
@@ -635,8 +723,9 @@ class BrowserWin {
     this.popup([
       { label: 'New Tab to the Right', click: () => this.newTab(NEWTAB_URL, { index: idx + 1 }) },
       { type: 'separator' },
-      { label: 'Reload', click: () => wc.reload() },
-      { label: 'Duplicate', click: () => this.newTab(wc.getURL(), { index: idx + 1 }) },
+      { label: 'Reload', click: () => (tab.sleeping || tab.pendingUrl ? this.wakeTab(tab) : wc.reload()) },
+      { label: 'Duplicate', click: () => this.newTab(this.tabUrl(tab), { index: idx + 1 }) },
+      { label: 'Put Tab to Sleep', enabled: id !== this.activeId && !tab.sleeping && !tab.pendingUrl, click: () => this.sleepTab(tab) },
       { label: wc.isAudioMuted() ? 'Unmute Site' : 'Mute Site', click: () => { wc.setAudioMuted(!wc.isAudioMuted()); this.sendState(); } },
       { label: 'Copy Link', click: () => clipboard.writeText(wc.getURL()) },
       { type: 'separator' },
@@ -749,6 +838,7 @@ class BrowserWin {
       { label: 'Find…', accelerator: 'CmdOrCtrl+F', click: () => this.sendUi('find:open') },
       { label: 'Print…', accelerator: 'CmdOrCtrl+P', click: () => wc?.print() },
       { label: 'Save Page As…', accelerator: 'CmdOrCtrl+S', click: () => savePage(this) },
+      { label: 'Developer Hub', accelerator: 'CmdOrCtrl+Shift+E', click: () => this.toggleDevHub() },
       { label: 'Developer Tools', accelerator: isMac ? 'Alt+Cmd+I' : 'F12', click: () => wc?.toggleDevTools() },
       { type: 'separator' },
       { label: 'Settings', accelerator: 'CmdOrCtrl+,', click: () => openInternal(SETTINGS_URL) },
@@ -789,6 +879,7 @@ function extensionsSubmenu(c) {
     ...list.slice(0, 20).map((e) => ({
       label: e.name,
       submenu: [
+        ...(e.hasSidePanel ? [{ label: 'Open Side Panel', click: () => openSidePanel(e.id).catch(() => {}) }] : []),
         ...(e.optionsUrl ? [{ label: 'Options', click: () => openUrlSomewhere(e.optionsUrl) }] : []),
         { label: 'Remove…', click: () => confirmRemoveExtension(e) },
       ],
@@ -828,6 +919,47 @@ function downloadsMenu(c) {
   }
   items.push({ type: 'separator' }, { label: 'Open Downloads Folder', click: () => shell.openPath(app.getPath('downloads')) });
   c.popup(items);
+}
+
+const uiPrefs = () => ({ reduceMotion: !!store.get('reduceMotion') || perf.isEfficient() });
+
+// Site menu (click the icon left of the address): compatibility mode for old sites.
+function siteMenu(c) {
+  const tab = c.active;
+  if (!tab) return;
+  const url = c.tabUrl(tab);
+  if (!/^https?:/.test(url)) return;
+  const host = legacy.hostOf(url);
+  const current = legacy.profileFor(host);
+  const setMode = (id) => { legacy.setSiteProfile(host, id); if (tab.sleeping || tab.pendingUrl) c.wakeTab(tab); else tab.view.webContents.reload(); };
+  c.popup([
+    { label: host, enabled: false },
+    { label: url.startsWith('https:') ? 'Connection is secure' : 'Connection is not secure', enabled: false },
+    { type: 'separator' },
+    {
+      label: 'Compatibility Mode (for older sites)',
+      submenu: [
+        { label: 'Off — modern browser', type: 'radio', checked: !current, click: () => setMode(null) },
+        { type: 'separator' },
+        ...Object.entries(legacy.PROFILES).map(([id, p]) => ({ label: `Identify as ${p.name}`, type: 'radio', checked: current === id, click: () => setMode(id) })),
+      ],
+    },
+    { label: 'Compatibility Settings…', click: () => openInternal(`${SETTINGS_URL}#compat`) },
+  ]);
+}
+
+// Put background tabs to sleep after inactivity; in efficiency mode also cap awake tabs.
+function sleepIdleTabs() {
+  const minutes = perf.sleepAfterMinutes(store.get('sleepAfter'));
+  const now = Date.now();
+  const background = [];
+  for (const c of controllers.values()) for (const t of c.tabs.values()) if (t.id !== c.activeId) background.push([c, t]);
+  if (minutes) for (const [c, t] of background) if (!t.sleeping && !t.pendingUrl && now - t.lastActive > minutes * 60000) c.sleepTab(t);
+  const cap = perf.maxAwakeTabs();
+  if (cap) {
+    const awake = background.filter(([, t]) => !t.sleeping && !t.pendingUrl).sort((a, b) => a[1].lastActive - b[1].lastActive);
+    while (awake.length > cap) { const [c, t] = awake.shift(); c.sleepTab(t); }
+  }
 }
 
 function toggleBookmark(c) {
@@ -882,6 +1014,11 @@ function attachShortcuts(wc) {
     if (input.type !== 'keyDown') return;
     const c = controllerFor(wc);
     if (!c) return;
+    // Extension keyboard shortcuts (chrome.commands), normal windows only.
+    if (!c.isPrivate && ext && extensionCompat.handleInput(input, c.active?.view.webContents)) {
+      event.preventDefault();
+      return;
+    }
     const mod = isMac ? input.meta : input.control;
     const key = input.key;
     let handled = true;
@@ -994,6 +1131,7 @@ function buildAppMenu() {
         { label: 'Actual Size', accelerator: 'CmdOrCtrl+0', click: withActive((wc, c) => zoomWc(wc, 0, c)) },
         { type: 'separator' },
         { label: 'Toggle Full Screen', accelerator: isMac ? 'Ctrl+Cmd+F' : 'F11', click: () => { const w = BrowserWindow.getFocusedWindow(); w?.setFullScreen(!w.isFullScreen()); } },
+        { label: 'Developer Hub', accelerator: 'CmdOrCtrl+Shift+E', click: () => currentController()?.toggleDevHub() },
         { label: 'Developer Tools', accelerator: isMac ? 'Alt+Cmd+I' : 'F12', click: withActive((wc) => wc.toggleDevTools()) },
       ],
     },
@@ -1081,6 +1219,8 @@ on('find:query', (c, text, opts) => {
 });
 on('find:stop', (c) => { c.active?.view.webContents.stopFindInPage('clearSelection'); c.active?.view.webContents.focus(); });
 on('menu:main', (c) => c.mainMenu());
+on('devhub:toggle', (c) => c.toggleDevHub());
+on('site:menu', (c) => siteMenu(c));
 on('menu:downloads', (c) => downloadsMenu(c));
 on('menu:extensions', (c) => c.popup(extensionsSubmenu(c)));
 
@@ -1133,7 +1273,15 @@ if (!app.requestSingleInstanceLock()) {
       if (key === 'bookmarks') for (const c of controllers.values()) c.sendState();
       if (key === 'bookmarks' || key === 'showBookmarksBar') for (const c of controllers.values()) c.sendBookmarks();
       if (key === 'theme') nativeTheme.themeSource = store.get('theme');
+      if (key === 'reduceMotion') for (const c of controllers.values()) c.sendUi('ui:prefs', uiPrefs());
     });
+    legacy.setup(store, {
+      goBack: (wc) => { if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack(); },
+      goForward: (wc) => { if (wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward(); },
+    });
+    ai.init(store);
+    devhub.init({ store, openSettings: (hash = '') => openInternal(`${SETTINGS_URL}${hash}`) });
+    setInterval(sleepIdleTabs, 60 * 1000);
     setupSession(session.defaultSession, false);
     appWindows.init({ openInBrowser: (url) => openUrlSomewhere(url) });
 
@@ -1161,8 +1309,13 @@ if (!app.requestSingleInstanceLock()) {
         const urls = Array.isArray(details.url) ? details.url : details.url ? [details.url] : undefined;
         return new BrowserWin({ urls, isPrivate: !!details.incognito }).win;
       },
-      removeWindow: (win) => win.close(),
+      removeWindow: (win) => { if (!win.isDestroyed()) win.close(); },
+    }, {
+      uiWebContents: () => currentController({ normalOnly: true })?.win.webContents || null,
+      focusedWindow: () => currentController({ normalOnly: true })?.win || null,
     });
+    localExt.init(store);
+    await localExt.loadAll(session.defaultSession);
     buildAppMenu();
     started = true;
 
@@ -1187,6 +1340,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('before-quit', () => {
+    workspace.closeAll();
     saveSession();
     store?.flush();
   });

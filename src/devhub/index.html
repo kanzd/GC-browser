@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>Developer Hub</title>
+  <link rel="stylesheet" href="../pages/shared/base.css" />
+  <link rel="stylesheet" href="devhub.css" />
+</head>
+<body>
+  <header class="head">
+    <nav id="tabs" role="tablist">
+      <button data-pane="network" class="on">Network</button>
+      <button data-pane="console">Console <span id="err-badge" class="badge" hidden></span></button>
+      <button data-pane="api">API</button>
+      <button data-pane="react">React</button>
+      <button data-pane="compare">Compare</button>
+      <button data-pane="workspace">Workspace</button>
+    </nav>
+    <button id="width" class="icon" title="Panel width">⇔</button>
+    <button id="close" class="icon" title="Close Developer Hub (Ctrl+Shift+E)">✕</button>
+  </header>
+  <div id="target" class="target"></div>
+
+  <!-- Network -->
+  <section class="pane on" id="pane-network">
+    <div class="bar">
+      <input id="net-filter" class="field grow" placeholder="Filter URL" spellcheck="false" />
+      <select id="net-type" class="field">
+        <option value="">All</option><option value="xhr">Fetch/XHR</option><option value="Document">Doc</option><option value="Script">JS</option>
+        <option value="Stylesheet">CSS</option><option value="Image">Img</option><option value="Media">Media</option><option value="Font">Font</option>
+        <option value="WebSocket">WS</option><option value="other">Other</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="net-errors" /> Errors</label>
+    </div>
+    <div class="bar">
+      <label class="chk"><input type="checkbox" class="preserve" /> Preserve log</label>
+      <span class="grow"></span>
+      <button id="net-reload" class="btn-s">Reload page</button>
+      <button id="net-clear" class="btn-s">Clear</button>
+    </div>
+    <div class="table" id="net-table">
+      <div class="thead"><span class="c-status">Status</span><span class="c-method">Method</span><span class="c-name">Name</span><span class="c-type">Type</span><span class="c-size">Size</span><span class="c-time">Time</span></div>
+      <div id="net-rows" class="rows"></div>
+    </div>
+    <div class="foot" id="net-foot"></div>
+    <div class="detail" id="net-detail" hidden></div>
+  </section>
+
+  <!-- Console -->
+  <section class="pane" id="pane-console">
+    <div class="bar">
+      <input id="con-filter" class="field grow" placeholder="Filter messages" spellcheck="false" />
+      <select id="con-level" class="field">
+        <option value="">All levels</option><option value="error">Errors</option><option value="warning">Warnings</option><option value="info">Info &amp; logs</option>
+      </select>
+    </div>
+    <div class="bar">
+      <label class="chk"><input type="checkbox" class="preserve" /> Preserve log</label>
+      <span class="grow"></span>
+      <span id="ai-status" class="muted small"></span>
+      <button id="con-clear" class="btn-s">Clear</button>
+    </div>
+    <div id="con-list" class="con-list"></div>
+  </section>
+
+  <!-- API tester -->
+  <section class="pane" id="pane-api">
+    <div class="bar">
+      <select id="api-method" class="field">
+        <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
+      </select>
+      <input id="api-url" class="field grow mono" placeholder="https://api.example.com/v1/items" spellcheck="false" />
+      <button id="api-send" class="btn">Send</button>
+    </div>
+    <div class="bar">
+      <nav class="subtabs" id="api-subtabs">
+        <button data-sub="params" class="on">Params</button><button data-sub="headers">Headers</button><button data-sub="body">Body</button>
+      </nav>
+      <span class="grow"></span>
+      <select id="api-history" class="field small-field"><option value="">History…</option></select>
+      <button id="api-curl" class="btn-s">Import cURL</button>
+    </div>
+    <div class="sub on" data-sub="params"><div class="kv" id="api-params"></div></div>
+    <div class="sub" data-sub="headers"><div class="kv" id="api-headers"></div></div>
+    <div class="sub" data-sub="body">
+      <div class="bar"><select id="api-body-type" class="field"><option value="none">No body</option><option value="json">JSON</option><option value="text">Text</option><option value="form">Form (urlencoded)</option></select>
+        <button id="api-body-format" class="btn-s">Format JSON</button></div>
+      <textarea id="api-body" class="code" rows="7" spellcheck="false" placeholder='{"name": "value"}'></textarea>
+    </div>
+    <div class="bar"><label class="chk"><input type="checkbox" id="api-cookies" /> Send this browser's cookies for the URL</label></div>
+    <div id="api-response" class="response" hidden></div>
+  </section>
+
+  <!-- React -->
+  <section class="pane" id="pane-react">
+    <div class="bar">
+      <button id="react-scan" class="btn">Scan page</button>
+      <input id="react-filter" class="field grow" placeholder="Filter components" spellcheck="false" />
+    </div>
+    <div id="react-info" class="muted small pad"></div>
+    <div id="react-tree" class="react-tree"></div>
+    <div id="react-detail" class="detail" hidden></div>
+  </section>
+
+  <!-- Screenshot comparison -->
+  <section class="pane" id="pane-compare">
+    <div class="form">
+      <label>Environment A <span class="muted">(e.g. production)</span>
+        <div class="bar nopad"><input id="cmp-a" class="field grow mono" placeholder="https://example.com/pricing" spellcheck="false" /><button id="cmp-current" class="btn-s">Current tab</button></div>
+      </label>
+      <label>Environment B <span class="muted">(e.g. staging or localhost)</span>
+        <div class="bar nopad"><input id="cmp-b" class="field grow mono" placeholder="https://staging.example.com/pricing" spellcheck="false" /><button id="cmp-swap" class="btn-s" title="Use A's path on another origin">Same path…</button></div>
+      </label>
+      <div class="bar nopad">
+        <select id="cmp-viewport" class="field">
+          <option value="1440x900">Desktop 1440×900</option><option value="1280x800" selected>Laptop 1280×800</option>
+          <option value="768x1024">Tablet 768×1024</option><option value="390x844">Mobile 390×844</option>
+        </select>
+        <label class="chk"><input type="checkbox" id="cmp-full" checked /> Full page</label>
+        <label class="chk">Wait <input type="number" id="cmp-delay" class="field tiny" value="1000" min="0" max="15000" step="250" /> ms</label>
+        <span class="grow"></span>
+        <button id="cmp-run" class="btn">Compare</button>
+      </div>
+    </div>
+    <div id="cmp-status" class="muted small pad"></div>
+    <div id="cmp-result" hidden>
+      <div class="bar">
+        <nav class="subtabs" id="cmp-modes"><button data-mode="side" class="on">Side by side</button><button data-mode="slider">Slider</button><button data-mode="diff">Diff</button><button data-mode="onion">Overlay</button></nav>
+        <span class="grow"></span><span id="cmp-score" class="pill"></span>
+      </div>
+      <div id="cmp-view" class="cmp-view"></div>
+    </div>
+  </section>
+
+  <!-- Workspace -->
+  <section class="pane" id="pane-workspace">
+    <div id="ws-empty" class="pad">
+      <p class="muted">Serve a local folder with live reload, edit files, and run its npm scripts — without leaving the browser.</p>
+      <button id="ws-open" class="btn">Open folder…</button>
+      <div id="ws-recent" class="recent"></div>
+    </div>
+    <div id="ws-main" hidden>
+      <div class="bar">
+        <strong id="ws-name" class="ellipsis"></strong>
+        <span id="ws-live" class="pill ok" hidden>live reload</span>
+        <span class="grow"></span>
+        <button id="ws-site" class="btn-s">Open site</button>
+        <button id="ws-close" class="btn-s">Close</button>
+      </div>
+      <div class="bar small muted"><span>Serving at</span> <a href="#" id="ws-url" class="mono"></a></div>
+      <div id="ws-scripts" class="scripts"></div>
+      <div id="ws-urls" class="scripts"></div>
+      <div class="ws-split">
+        <div class="ws-files">
+          <input id="ws-filter" class="field" placeholder="Filter files" spellcheck="false" />
+          <div id="ws-tree" class="ws-tree"></div>
+        </div>
+        <div class="ws-editor">
+          <div class="bar nopad"><span id="ws-file" class="mono small ellipsis grow muted">No file open</span><button id="ws-save" class="btn-s" disabled>Save</button></div>
+          <textarea id="ws-text" class="code" spellcheck="false" disabled></textarea>
+        </div>
+      </div>
+      <div class="bar"><strong class="small">Output</strong><span class="grow"></span><button id="ws-out-clear" class="btn-s">Clear</button></div>
+      <pre id="ws-output" class="output"></pre>
+    </div>
+  </section>
+
+  <dialog id="dlg">
+    <form method="dialog">
+      <p id="dlg-title"></p>
+      <textarea id="dlg-text" class="code" rows="6" spellcheck="false"></textarea>
+      <div class="bar nopad end"><button value="cancel" class="btn-s">Cancel</button><button value="ok" id="dlg-ok" class="btn">OK</button></div>
+    </form>
+  </dialog>
+  <script src="devhub.js"></script>
+</body>
+</html>

@@ -9,11 +9,13 @@ const SEND = new Set([
   'bookmark:toggle', 'bookmark:open', 'bookmark:menu',
   'find:query', 'find:stop',
   'menu:main', 'menu:downloads', 'menu:extensions',
+  'devhub:toggle', 'site:menu',
 ]);
 
 const RECEIVE = new Set([
   'tabs:state', 'bookmarks:state', 'downloads:state',
   'ui:focus-address', 'ui:fullscreen', 'find:open', 'find:result',
+  'devhub:state', 'ui:prefs',
 ]);
 
 contextBridge.exposeInMainWorld('cv', {

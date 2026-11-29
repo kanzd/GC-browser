@@ -35,3 +35,13 @@ dd .ok { color: var(--ok); }
   box-shadow: var(--shadow-lg); transition: opacity .18s, transform .18s;
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+input.text { height: 36px; min-width: 240px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); outline: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+input.text:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.inline { display: flex; gap: 8px; align-items: center; }
+#ai-status.ok { color: var(--ok); }
+#ai-status.bad { color: var(--danger); }
+.site-row { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-top: 1px solid var(--line); font-size: 13px; }
+.site-row .host { flex: 1; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.site-row .mode { color: var(--text-2); }
+code { font-size: 12px; background: var(--surface-2); padding: 1px 4px; border-radius: 4px; }

@@ -1,12 +1,31 @@
 // Serves convertium:// pages from src/pages and a small JSON API for them.
 // API routes live under each page's own origin (/api/...), so pages call them
-// same-origin. Mutating routes are POST-only and require a convertium:// Origin,
-// so web content can never trigger them.
+// same-origin. Mutating routes are POST-only and require a per-run secret token:
+// it is written into our pages' HTML (a <meta> tag other sites can't read) and
+// sent back as the x-cv-token header, which cross-site requests can't set.
+// (Chromium sends no Origin header for same-origin custom-scheme requests.)
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const { net } = require('electron');
 const { pathToFileURL } = require('url');
 const { SCHEME, PAGES_DIR, PAGE_HOSTS } = require('./constants');
+
+const TOKEN = crypto.randomBytes(24).toString('hex');
+const HEAD_INJECT = `<meta name="cv-token" content="${TOKEN}"><script src="/__cv/api.js"></script>`;
+// Adds the token header to our pages' own API POSTs.
+const API_JS = `(() => {
+  const token = document.querySelector('meta[name="cv-token"]')?.content;
+  if (!token) return;
+  const orig = window.fetch.bind(window);
+  window.fetch = (input, init = {}) => {
+    const url = new URL(typeof input === 'string' ? input : input.url, location.href);
+    if (url.origin === location.origin && url.pathname.startsWith('/api/') && (init.method || 'GET').toUpperCase() !== 'GET') {
+      init = { ...init, headers: { ...(init.headers || {}), 'x-cv-token': token } };
+    }
+    return orig(input, init);
+  };
+})();`;
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -21,8 +40,7 @@ async function handleApi(req, u, isPrivate, hooks) {
   const q = u.searchParams;
 
   if (req.method === 'POST') {
-    const origin = req.headers.get('origin') || '';
-    if (!origin.startsWith(`${SCHEME}://`)) return json({ error: 'forbidden' }, 403);
+    if (req.headers.get('x-cv-token') !== TOKEN) return json({ error: 'forbidden' }, 403);
     switch (route) {
       case 'history/clear': store.clearHistory(); return json({ ok: true });
       case 'history/delete': {
@@ -37,6 +55,24 @@ async function handleApi(req, u, isPrivate, hooks) {
       case 'extensions/remove': await hooks.removeExtension(q.get('id')); return json({ ok: true });
       case 'open': hooks.openUrl(q.get('url')); return json({ ok: true });
       case 'apps/open': return json({ ok: hooks.openApp(q.get('id')) });
+      case 'relaunch': hooks.relaunch(); return json({ ok: true });
+      case 'site-compat': hooks.setSiteCompat(q.get('host'), q.get('id')); return json(hooks.siteCompat());
+      case 'cert-allow': hooks.allowCertificate(q.get('url')); return json({ ok: true });
+      case 'extensions/install-file':
+      case 'extensions/load-unpacked':
+        try {
+          const r = route.endsWith('install-file') ? await hooks.installExtensionFile() : await hooks.loadUnpackedExtension();
+          return json({ ok: true, installed: r });
+        } catch (err) { return json({ ok: false, error: err.message }); }
+      case 'ai-config': {
+        let body = {};
+        try { body = JSON.parse(await req.text()); } catch { /* empty */ }
+        return json(hooks.ai.setConfig(body));
+      }
+      case 'ai-test':
+        try { return json(await hooks.ai.test()); } catch (err) { return json({ ok: false, error: err.message }); }
+      case 'ai-models':
+        try { return json({ ok: true, models: await hooks.ai.listModels() }); } catch (err) { return json({ ok: false, error: err.message }); }
       default: return json({ error: 'not found' }, 404);
     }
   }
@@ -45,7 +81,10 @@ async function handleApi(req, u, isPrivate, hooks) {
     case 'newtab':
       return json({ brandUrl: hooks.brandUrl, engine: hooks.engine(), bookmarks: store.get('bookmarks'), apps: hooks.apps(), isPrivate });
     case 'settings':
-      return json({ settings: store.settings(), engines: hooks.engines, about: hooks.about(), isPrivate });
+      return json({
+        settings: store.settings(), engines: hooks.engines, about: hooks.about(), isPrivate,
+        performance: hooks.performance(), compat: hooks.siteCompat(), ai: hooks.ai.publicConfig(),
+      });
     case 'extensions':
       return json({ extensions: hooks.listExtensions(), isPrivate, webStore: hooks.webStoreUrl });
     case 'extension-icon': {
@@ -72,11 +111,16 @@ function registerProtocol(ses, isPrivate, hooks) {
     const u = new URL(req.url);
     if (!PAGE_HOSTS.has(u.host)) return new Response('Not found', { status: 404 });
     if (u.pathname.startsWith('/api/')) return handleApi(req, u, isPrivate, hooks);
+    if (u.pathname === '/__cv/api.js') return new Response(API_JS, { headers: { 'content-type': 'text/javascript', 'cache-control': 'no-store' } });
     let rel = decodeURIComponent(u.pathname);
     if (rel === '/' || rel === '') rel = '/index.html';
     const base = path.join(PAGES_DIR, u.host);
     const file = path.normalize(path.join(base, rel));
     if (!file.startsWith(base + path.sep) || !fs.existsSync(file)) return new Response('Not found', { status: 404 });
+    if (file.endsWith('.html')) {
+      const html = fs.readFileSync(file, 'utf8').replace(/<head>/i, `<head>${HEAD_INJECT}`);
+      return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    }
     return net.fetch(pathToFileURL(file).toString());
   });
 }
