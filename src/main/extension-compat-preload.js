@@ -19,7 +19,7 @@ function mainWorld(isWorker) {
     const cb = typeof args[args.length - 1] === 'function' ? args.pop() : null;
     const p = Promise.resolve().then(() => impl(...args));
     if (!cb) return p;
-    p.then((r) => cb(r), (err) => { console.warn(`[Convertium] ${err && err.message}`); cb(undefined); });
+    p.then((r) => cb(r), (err) => { console.warn(`[Cove] ${err && err.message}`); cb(undefined); });
     return undefined;
   };
   const makeEvent = () => {
@@ -52,7 +52,7 @@ function mainWorld(isWorker) {
   define(chrome, 'identity', {
     getRedirectURL: (path = '') => `https://${chrome.runtime.id}.chromiumapp.org/${String(path).replace(/^\//, '')}`,
     launchWebAuthFlow: api(async (d = {}) => bridge.invoke('auth-flow', { url: d.url, interactive: d.interactive !== false })),
-    getAuthToken: api(async () => { throw new Error('chrome.identity.getAuthToken is not supported in Convertium'); }),
+    getAuthToken: api(async () => { throw new Error('chrome.identity.getAuthToken is not supported in Cove'); }),
     removeCachedAuthToken: api(async () => {}),
     clearAllCachedAuthTokens: api(async () => {}),
     getProfileUserInfo: api(async () => ({ email: '', id: '' })),
@@ -135,6 +135,6 @@ if (isWorker || isExtensionPage) {
     });
     contextBridge.executeInMainWorld({ func: mainWorld, args: [isWorker] });
   } catch (err) {
-    console.error('[Convertium] extension compatibility layer failed:', err);
+    console.error('[Cove] extension compatibility layer failed:', err);
   }
 }

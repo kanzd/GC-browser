@@ -1,4 +1,4 @@
-// Convertium — a Chromium-based desktop browser by GetConvertor.
+// Cove — a Chromium-based desktop browser by GetConvertor.
 // Main process: windows, tabs (WebContentsView), DRM, extensions, downloads,
 // permissions, menus, session restore and keyboard shortcuts.
 
@@ -22,10 +22,12 @@ const ai = require('./ai');
 const devhub = require('./devhub');
 const workspace = require('./workspace');
 const localExt = require('./local-extensions');
+const testlab = require('./testlab');
+const devices = require('./devices');
 const C = require('./constants');
 
 const {
-  APP_NAME, BRAND_URL, SCHEME, NEWTAB_URL, HISTORY_URL, SETTINGS_URL, EXTENSIONS_URL,
+  APP_NAME, BRAND_URL, SCHEME, NEWTAB_URL, HISTORY_URL, SETTINGS_URL, EXTENSIONS_URL, DEVICES_URL,
   WEB_STORE_URL, ICON, SEARCH_ENGINES, CHROME_COLORS, SLEEP_URL, isMac, isWin,
 } = C;
 
@@ -35,7 +37,9 @@ const components = electron.components;
 
 app.setName(APP_NAME);
 // Optional separate profile directory (testing, multiple profiles).
-if (process.env.CONVERTIUM_PROFILE) app.setPath('userData', path.resolve(process.env.CONVERTIUM_PROFILE));
+const PROFILE_DIR = process.env.COVE_PROFILE || process.env.CONVERTIUM_PROFILE;
+if (PROFILE_DIR) app.setPath('userData', path.resolve(PROFILE_DIR));
+else migrateLegacyProfile();
 // Low-end device tuning (Chromium switches must be set before 'ready').
 perf.applyStartupFlags(app);
 protocol.registerSchemesAsPrivileged([
@@ -45,7 +49,16 @@ protocol.registerSchemesAsPrivileged([
 // Present a plain Chrome user agent: many sites refuse "Electron" UAs.
 app.userAgentFallback = app.userAgentFallback
   .replace(/\sElectron\/\S+/i, '')
-  .replace(/\sconvertium\/\S+/i, '');
+  .replace(/\s(cove|convertium)\/\S+/i, '');
+
+// The browser used to be called Convertium: move that profile to the new location once.
+function migrateLegacyProfile() {
+  try {
+    const target = app.getPath('userData');
+    const legacy = path.join(app.getPath('appData'), C.LEGACY.name);
+    if (!fs.existsSync(target) && fs.existsSync(legacy)) fs.renameSync(legacy, target);
+  } catch { /* keep going with a fresh profile */ }
+}
 
 let store;
 let ext = null; // extension support, set up once the app is ready
@@ -62,7 +75,8 @@ const searchUrl = (q) => engine().url.replace('%s', encodeURIComponent(q));
 function toUrl(input) {
   const text = String(input || '').trim();
   if (!text) return NEWTAB_URL;
-  if (/^(https?|file|convertium|view-source|data|about|chrome-extension):/i.test(text)) return text;
+  if (/^convertium:/i.test(text)) return text.replace(/^convertium:/i, `${SCHEME}:`); // old internal addresses
+  if (new RegExp(`^(https?|file|${SCHEME}|view-source|data|about|chrome-extension):`, 'i').test(text)) return text;
   if (/^(localhost|\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:]+\])(:\d+)?(\/.*)?$/i.test(text)) return `http://${text}`;
   if (!/\s/.test(text) && /^[^\s/]+\.[a-z]{2,63}(:\d+)?([/?#].*)?$/i.test(text)) return `https://${text}`;
   if (/^[a-z]:\\|^\//i.test(text) && fs.existsSync(text)) return pathToFileURL(text).toString();
@@ -215,6 +229,21 @@ const pageHooks = {
   siteCompat: () => ({ sites: store.get('siteCompat') || {}, profiles: Object.fromEntries(Object.entries(legacy.PROFILES).map(([k, v]) => [k, v.name])) }),
   setSiteCompat: (host, id) => legacy.setSiteProfile(String(host || '').toLowerCase(), id),
   allowCertificate: (url) => legacy.allowCertificate(legacy.hostOf(url)),
+  testlab: {
+    readRun: (id) => testlab.readRun(id),
+    runFile: (id, f) => testlab.runFile(id, f),
+    acceptBaseline: (run, test) => testlab.acceptBaseline(run, test),
+    downloadReport: (id) => testlab.downloadReport(id, BrowserWindow.getFocusedWindow()),
+  },
+  devices: {
+    profiles: () => ({ profiles: devices.PROFILES, defaults: devices.DEFAULT_DEVICES }),
+    start: (url, opts) => devices.start(url, opts),
+    get: (id) => devices.get(id),
+    file: (id, f) => devices.file(id, f),
+    review: (id) => devices.startReview(id),
+    cancelReview: (id) => devices.cancelReview(id),
+  },
+  openSettings: (hash) => openInternal(`${SETTINGS_URL}${/^#?\w+$/.test(hash || '') ? `#${String(hash).replace(/^#/, '')}` : ''}`),
   installExtensionFile: () => localExt.installFromFile(session.defaultSession, BrowserWindow.getFocusedWindow()),
   loadUnpackedExtension: () => localExt.loadUnpacked(session.defaultSession, BrowserWindow.getFocusedWindow()),
 };
@@ -222,6 +251,7 @@ const pageHooks = {
 function setupSession(ses, isPrivate) {
   registerProtocol(ses, isPrivate, pageHooks);
   legacy.attachSession(ses);
+  if (!isPrivate) testlab.attachSession(ses); // Dev-mode recorder (idle unless a site is in Dev mode)
   const decisions = new Map(); // `${origin}|${permission}` -> boolean
 
   ses.setPermissionRequestHandler(async (wc, permission, callback, details) => {
@@ -361,7 +391,7 @@ class BrowserWin {
     this.win.once('ready-to-show', () => this.win.show());
 
     attachShortcuts(this.win.webContents);
-    if (process.env.CONVERTIUM_DEBUG) {
+    if (process.env.COVE_DEBUG || process.env.CONVERTIUM_DEBUG) {
       this.win.webContents.on('console-message', (e) => console.log('[ui]', e.level, e.message));
     }
     this.win.webContents.on('will-navigate', (e) => e.preventDefault()); // UI never navigates
@@ -518,7 +548,8 @@ class BrowserWin {
       this.sendState();
     };
     wc.on('did-navigate', (_e, url) => onNav(url));
-    wc.on('did-navigate-in-page', (_e, url, isMainFrame) => { if (isMainFrame) onNav(url); });
+    wc.on('did-navigate-in-page', (_e, url, isMainFrame) => { if (isMainFrame) { onNav(url); testlab.onInPageNav(wc, url); } });
+    wc.on('console-message', (...args) => testlab.onConsole(wc, ...args));
     wc.on('audio-state-changed', (e) => { tab.audible = e.audible; this.sendState(); });
 
     wc.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
@@ -667,6 +698,17 @@ class BrowserWin {
     this.devhub.toggle(force);
   }
 
+  showTests() {
+    if (!this.devhub) this.devhub = devhub.create(this);
+    this.devhub.showPane('tests');
+  }
+
+  // Devices view for the current page (or an empty one for internal pages).
+  openDevices(url) {
+    const u = url || (this.active ? this.tabUrl(this.active) : '');
+    this.newTab(/^https?:/.test(u) ? `${DEVICES_URL}?url=${encodeURIComponent(u)}` : DEVICES_URL);
+  }
+
   navigate(input) {
     const tab = this.active;
     if (!tab) return;
@@ -695,6 +737,7 @@ class BrowserWin {
         canGoBack: wc.navigationHistory.canGoBack(),
         canGoForward: wc.navigationHistory.canGoForward(),
         bookmarked: store.isBookmarked(url),
+        devMode: !this.isPrivate && testlab.isDevUrl(url),
         zoom: Math.round(wc.getZoomFactor() * 100),
       };
     });
@@ -839,6 +882,7 @@ class BrowserWin {
       { label: 'Print…', accelerator: 'CmdOrCtrl+P', click: () => wc?.print() },
       { label: 'Save Page As…', accelerator: 'CmdOrCtrl+S', click: () => savePage(this) },
       { label: 'Developer Hub', accelerator: 'CmdOrCtrl+Shift+E', click: () => this.toggleDevHub() },
+      { label: 'View on Devices', accelerator: 'CmdOrCtrl+Shift+M', click: () => this.openDevices() },
       { label: 'Developer Tools', accelerator: isMac ? 'Alt+Cmd+I' : 'F12', click: () => wc?.toggleDevTools() },
       { type: 'separator' },
       { label: 'Settings', accelerator: 'CmdOrCtrl+,', click: () => openInternal(SETTINGS_URL) },
@@ -945,6 +989,12 @@ function siteMenu(c) {
       ],
     },
     { label: 'Compatibility Settings…', click: () => openInternal(`${SETTINGS_URL}#compat`) },
+    { type: 'separator' },
+    { label: 'View on Devices…', click: () => c.openDevices(url) },
+    {
+      label: 'Dev Mode (Test Lab)', type: 'checkbox', checked: testlab.isDevUrl(url), enabled: !c.isPrivate,
+      click: (mi) => { testlab.setDevMode(url, mi.checked); if (mi.checked) c.showTests(); },
+    },
   ]);
 }
 
@@ -1132,6 +1182,7 @@ function buildAppMenu() {
         { type: 'separator' },
         { label: 'Toggle Full Screen', accelerator: isMac ? 'Ctrl+Cmd+F' : 'F11', click: () => { const w = BrowserWindow.getFocusedWindow(); w?.setFullScreen(!w.isFullScreen()); } },
         { label: 'Developer Hub', accelerator: 'CmdOrCtrl+Shift+E', click: () => currentController()?.toggleDevHub() },
+        { label: 'View on Devices', accelerator: 'CmdOrCtrl+Shift+M', click: () => currentController()?.openDevices() },
         { label: 'Developer Tools', accelerator: isMac ? 'Alt+Cmd+I' : 'F12', click: withActive((wc) => wc.toggleDevTools()) },
       ],
     },
@@ -1220,6 +1271,7 @@ on('find:query', (c, text, opts) => {
 on('find:stop', (c) => { c.active?.view.webContents.stopFindInPage('clearSelection'); c.active?.view.webContents.focus(); });
 on('menu:main', (c) => c.mainMenu());
 on('devhub:toggle', (c) => c.toggleDevHub());
+on('devhub:tests', (c) => c.showTests());
 on('site:menu', (c) => siteMenu(c));
 on('menu:downloads', (c) => downloadsMenu(c));
 on('menu:extensions', (c) => c.popup(extensionsSubmenu(c)));
@@ -1230,12 +1282,14 @@ function urlsFromArgv(argv) {
   return argv.slice(app.isPackaged ? 1 : 2)
     .filter((a) => !a.startsWith('-'))
     .map((a) => (/^[a-z][a-z0-9+.-]*:/i.test(a) && !/^[a-z]:\\/i.test(a) ? a : fs.existsSync(a) ? pathToFileURL(path.resolve(a)).toString() : null))
-    .filter((u) => u && /^(https?|file|convertium):/i.test(u));
+    .map((u) => (u && /^convertium:/i.test(u) ? u.replace(/^convertium:/i, `${SCHEME}:`) : u))
+    .filter((u) => u && new RegExp(`^(https?|file|${SCHEME}):`, 'i').test(u));
 }
 
-// `--convertium-app=<id>` opens a GetConvertor app on its own (OS shortcuts use this).
+// `--cove-app=<id>` opens a GetConvertor app on its own (OS shortcuts use this;
+// the pre-rename `--convertium-app=` still works).
 function appIdsFromArgv(argv) {
-  return argv.map((a) => /^--convertium-app=([\w-]+)$/.exec(a)?.[1]).filter(Boolean);
+  return argv.map((a) => /^--(?:cove|convertium)-app=([\w-]+)$/.exec(a)?.[1]).filter(Boolean);
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -1280,6 +1334,12 @@ if (!app.requestSingleInstanceLock()) {
       goForward: (wc) => { if (wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward(); },
     });
     ai.init(store);
+    testlab.init(store, {
+      getTabs: () => [...controllers.values()].flatMap((c) => [...c.tabs.values()].map((t) => t.view.webContents)),
+      isTab: (wc) => [...controllers.values()].some((c) => c.tabs.get(wc.id)?.view.webContents === wc),
+      onDevModeChanged: () => { for (const c of controllers.values()) c.sendState(); },
+      openUrl: (u) => openUrlSomewhere(u),
+    });
     devhub.init({ store, openSettings: (hash = '') => openInternal(`${SETTINGS_URL}${hash}`) });
     setInterval(sleepIdleTabs, 60 * 1000);
     setupSession(session.defaultSession, false);
@@ -1340,6 +1400,8 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('before-quit', () => {
+    testlab.abortAll();
+    devices.abortAll();
     workspace.closeAll();
     saveSession();
     store?.flush();

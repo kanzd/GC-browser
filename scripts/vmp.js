@@ -6,7 +6,7 @@
 //   python3 -m pip install --upgrade castlabs-evs
 //   python3 -m castlabs_evs.account signup      # or: reauth
 //
-// Set CONVERTIUM_REQUIRE_VMP=1 to make release builds fail when signing is
+// Set COVE_REQUIRE_VMP=1 to make release builds fail when signing is
 // not possible instead of skipping with a warning.
 const { execFileSync } = require('child_process');
 
@@ -15,7 +15,7 @@ function python() {
 }
 
 function vmpSign(appOutDir) {
-  const required = process.env.CONVERTIUM_REQUIRE_VMP === '1';
+  const required = (process.env.COVE_REQUIRE_VMP || process.env.CONVERTIUM_REQUIRE_VMP) === '1';
   try {
     execFileSync(python(), ['-m', 'castlabs_evs.vmp', 'sign-pkg', appOutDir], { stdio: 'inherit' });
     console.log(`  • Widevine VMP signed  dir=${appOutDir}`);

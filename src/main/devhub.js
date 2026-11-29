@@ -7,6 +7,8 @@ const fs = require('fs');
 const { app, BrowserWindow, WebContentsView, ipcMain, session } = require('electron');
 const ai = require('./ai');
 const workspace = require('./workspace');
+const testlab = require('./testlab');
+const seo = require('./seo');
 
 const MAX_REQUESTS = 600;
 const MAX_CONSOLE = 600;
@@ -64,6 +66,14 @@ class DevHub {
     }
     this.c.layout();
     this.c.sendUi('devhub:state', { open: this.open });
+  }
+
+  // Open the dock on a given pane (e.g. 'tests' from the DEV badge / site menu).
+  showPane(name) {
+    if (!this.open) this.toggle(true);
+    const wc = this.view.webContents;
+    if (wc.isLoading()) wc.once('did-finish-load', () => this.send('hub:pane', name));
+    else this.send('hub:pane', name);
   }
 
   layout(x, y, height) {
@@ -321,8 +331,11 @@ class DevHub {
         + (r.body ? `\nResponse body (first 4000 chars):\n${r.body.slice(0, 4000)}\n` : '');
     } else if (kind === 'api') {
       context = String(id).slice(0, 12000);
+    } else if (kind === 'seo') {
+      if (!this.lastSeo) throw new Error('Analyse the page first.');
+      context = seo.aiContext(this.lastSeo);
     }
-    const system = 'You are a senior web developer helping debug a website inside a developer tool. '
+    const system = kind === 'seo' ? seo.SYSTEM : 'You are a senior web developer helping debug a website inside a developer tool. '
       + 'Explain clearly and concisely: what the problem means, the most likely cause(s) given the evidence, and concrete steps or code to fix it. '
       + 'Use short sections and Markdown code blocks. If the evidence is insufficient, say what else to check.';
     const messages = [{ role: 'user', content: context }, ...history];
@@ -386,6 +399,34 @@ class DevHub {
   async m_wsRun(name) { return workspace.run(this, name); }
   async m_wsStop(name) { return workspace.stop(this, name); }
   m_wsOpenSite() { const s = workspace.state(this); if (s?.url) this.c.newTab(s.url); }
+
+  // Test Lab (all scoped to the site in the inspected tab).
+  tabUrl() { return this.c.active?.view.webContents.getURL() || ''; }
+  m_openDevices() { this.c.openDevices(this.tabUrl()); }
+  async m_seoAnalyze() {
+    const wc = this.c.active?.view.webContents;
+    if (!wc) throw new Error('No page open.');
+    this.lastSeo = await seo.analyze(wc);
+    return this.lastSeo;
+  }
+  m_seoLast() { return this.lastSeo && this.lastSeo.url === this.tabUrl() ? this.lastSeo : null; }
+  m_testsState() { return testlab.state(this.tabUrl()); }
+  m_testsDevMode(on) { return testlab.setDevMode(this.tabUrl(), !!on); }
+  m_testsPause(paused) { return testlab.setPaused(this.tabUrl(), !!paused); }
+  m_testsNewFlow() { return testlab.newFlow(this.tabUrl()); }
+  m_testsClear() { return testlab.clearRecording(this.tabUrl()); }
+  m_testsSources() { return testlab.listSources(this.tabUrl()); }
+  m_testsGenerate(opts) { return testlab.generate(this.tabUrl(), opts || {}); }
+  m_testsCancel() { testlab.cancel(this.tabUrl()); }
+  m_testsRun(opts) { return testlab.run(this.tabUrl(), opts || {}); }
+  m_testsDetail(id) { return testlab.testDetail(this.tabUrl(), id); }
+  m_testsRemove(id) { return testlab.removeTest(this.tabUrl(), id); }
+  m_testsExport() {
+    const ws = workspace.state(this);
+    return testlab.exportSuite(this.tabUrl(), { dir: ws.open ? ws.root : undefined, parentWin: this.c.win });
+  }
+  m_testsReport(runId) { if (/^[\w-]+$/.test(String(runId))) this.c.newTab(`cove://tests/?run=${runId}`); }
+  m_testsDownload(runId) { return testlab.downloadReport(runId, this.c.win); }
 
   dispose() {
     this.detach();
@@ -570,6 +611,9 @@ const REACT_HIGHLIGHT_FN = function (id) {
 }.toString();
 
 // ------------------------------------------------------------- IPC
+
+// Test Lab updates go to every open Developer Hub; each one filters by its site.
+testlab.events.on('update', (payload) => { for (const hub of hubs.values()) hub.send('hub:tests', payload); });
 
 ipcMain.handle('devhub:call', (event, method, ...args) => {
   const hub = hubs.get(event.sender.id);

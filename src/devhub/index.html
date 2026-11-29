@@ -12,6 +12,8 @@
     <nav id="tabs" role="tablist">
       <button data-pane="network" class="on">Network</button>
       <button data-pane="console">Console <span id="err-badge" class="badge" hidden></span></button>
+      <button data-pane="tests">Tests <span id="rec-badge" class="rec" hidden></span></button>
+      <button data-pane="seo">SEO</button>
       <button data-pane="api">API</button>
       <button data-pane="react">React</button>
       <button data-pane="compare">Compare</button>
@@ -64,6 +66,16 @@
     <div id="con-list" class="con-list"></div>
   </section>
 
+  <!-- Test Lab -->
+  <section class="pane" id="pane-tests">
+    <div id="t-root" class="t-root"><p class="pad muted">Loading…</p></div>
+  </section>
+
+  <!-- SEO -->
+  <section class="pane" id="pane-seo">
+    <div id="seo-root" class="seo-root"></div>
+  </section>
+
   <!-- API tester -->
   <section class="pane" id="pane-api">
     <div class="bar">
@@ -105,6 +117,10 @@
 
   <!-- Screenshot comparison -->
   <section class="pane" id="pane-compare">
+    <div class="dev-card">
+      <div class="grow"><b>Every screen, at once</b><p class="muted small">See this page on iPhone, Android, iPad, laptop and desktop side by side, with layout checks and an AI design review.</p></div>
+      <button id="cmp-devices" class="btn">View on devices</button>
+    </div>
     <div class="form">
       <label>Environment A <span class="muted">(e.g. production)</span>
         <div class="bar nopad"><input id="cmp-a" class="field grow mono" placeholder="https://example.com/pricing" spellcheck="false" /><button id="cmp-current" class="btn-s">Current tab</button></div>

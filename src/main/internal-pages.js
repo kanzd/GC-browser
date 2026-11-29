@@ -1,4 +1,4 @@
-// Serves convertium:// pages from src/pages and a small JSON API for them.
+// Serves cove:// pages from src/pages and a small JSON API for them.
 // API routes live under each page's own origin (/api/...), so pages call them
 // same-origin. Mutating routes are POST-only and require a per-run secret token:
 // it is written into our pages' HTML (a <meta> tag other sites can't read) and
@@ -55,6 +55,15 @@ async function handleApi(req, u, isPrivate, hooks) {
       case 'extensions/remove': await hooks.removeExtension(q.get('id')); return json({ ok: true });
       case 'open': hooks.openUrl(q.get('url')); return json({ ok: true });
       case 'apps/open': return json({ ok: hooks.openApp(q.get('id')) });
+      case 'devices-run':
+        try { return json(await hooks.devices.start(q.get('url'), { devices: String(q.get('devices') || '').split(',').filter(Boolean), signedIn: q.get('signed') !== '0', isPrivate })); } catch (err) { return json({ error: err.message }); }
+      case 'devices-review':
+        try { return json(hooks.devices.review(q.get('id'))); } catch (err) { return json({ error: err.message }); }
+      case 'devices-review-cancel': hooks.devices.cancelReview(q.get('id')); return json({ ok: true });
+      case 'open-settings': hooks.openSettings(q.get('hash')); return json({ ok: true });
+      case 'test-baseline': return json({ ok: hooks.testlab.acceptBaseline(q.get('run'), q.get('test')) }, 200);
+      case 'test-download':
+        try { return json({ ok: true, path: await hooks.testlab.downloadReport(q.get('id')) }); } catch (err) { return json({ ok: false, error: err.message }); }
       case 'relaunch': hooks.relaunch(); return json({ ok: true });
       case 'site-compat': hooks.setSiteCompat(q.get('host'), q.get('id')); return json(hooks.siteCompat());
       case 'cert-allow': hooks.allowCertificate(q.get('url')); return json({ ok: true });
@@ -87,6 +96,20 @@ async function handleApi(req, u, isPrivate, hooks) {
       });
     case 'extensions':
       return json({ extensions: hooks.listExtensions(), isPrivate, webStore: hooks.webStoreUrl });
+    case 'devices-profiles': return json(hooks.devices.profiles());
+    case 'devices-run': { const r = hooks.devices.get(q.get('id')); return r ? json(r) : json({ error: 'not found' }, 404); }
+    case 'devices-file': {
+      const file = hooks.devices.file(q.get('id'), q.get('f'));
+      return file ? net.fetch(pathToFileURL(file).toString()) : new Response('', { status: 404 });
+    }
+    case 'test-run': {
+      const r = hooks.testlab.readRun(q.get('id'));
+      return r ? json(r) : json({ error: 'not found' }, 404);
+    }
+    case 'test-file': {
+      const file = hooks.testlab.runFile(q.get('run'), q.get('f'));
+      return file ? net.fetch(pathToFileURL(file).toString()) : new Response('', { status: 404 });
+    }
     case 'extension-icon': {
       const file = hooks.extensionIcon(q.get('id'));
       return file ? net.fetch(pathToFileURL(file).toString()) : new Response('', { status: 404 });

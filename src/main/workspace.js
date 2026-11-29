@@ -15,7 +15,7 @@ const MIME = {
   '.ttf': 'font/ttf', '.txt': 'text/plain; charset=utf-8', '.md': 'text/markdown; charset=utf-8', '.wasm': 'application/wasm', '.map': 'application/json',
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.xml': 'application/xml', '.pdf': 'application/pdf',
 };
-const LIVE_PATH = '/__convertium_live';
+const LIVE_PATH = '/__cove_live';
 const LIVE_SNIPPET = `<script>(()=>{try{const es=new EventSource('${LIVE_PATH}');es.onmessage=(e)=>{if(e.data==='reload')location.reload()}}catch(e){}})()</script>`;
 
 let store = null;

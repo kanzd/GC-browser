@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' cove://shared; img-src 'self' cove://shared data:; script-src 'self'; style-src 'self' cove://shared" />
+  <title>Devices</title>
+  <link rel="icon" href="cove://shared/logo.svg" />
+  <link rel="stylesheet" href="cove://shared/base.css" />
+  <link rel="stylesheet" href="devices.css" />
+</head>
+<body>
+  <header class="bar">
+    <img class="logo" src="cove://shared/logo.svg" width="24" height="24" alt="" />
+    <h1>Devices</h1>
+    <form id="go" class="url" autocomplete="off">
+      <input id="url" spellcheck="false" placeholder="https://your-app.example" aria-label="Page address" />
+      <button class="btn" id="run" type="submit">Check</button>
+    </form>
+    <div id="chips" class="chips" role="group" aria-label="Devices"></div>
+    <span class="grow"></span>
+    <label class="chk" title="Load the page with your cookies and logins"><input type="checkbox" id="signed" checked /> Signed-in session</label>
+    <button class="icon-btn" id="size" title="Large screens (scroll sideways)" aria-pressed="false">
+      <svg class="i" viewBox="0 0 20 20"><path d="M3.5 8V3.5H8M16.5 12v4.5H12M3.5 3.5l5 5M16.5 16.5l-5-5"/></svg>
+    </button>
+    <button class="icon-btn" id="marks" title="Show issues on the screens" aria-pressed="true">
+      <svg class="i" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="10" rx="1.5"/><rect x="6.5" y="7" width="5" height="3" rx=".5"/><path d="M7 17h6"/></svg>
+    </button>
+    <button class="icon-btn" id="side-toggle" title="Show or hide the panel" aria-pressed="true">
+      <svg class="i" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M12.5 4v12"/></svg>
+    </button>
+  </header>
+  <div class="layout" id="layout">
+    <main id="stage" class="stage">
+      <div class="empty" id="empty">
+        <p class="big">Every screen, at once.</p>
+        <p class="muted">Enter a page address and choose devices. Each one renders in Chromium with that device's screen size, pixel density, touch input and user agent.</p>
+      </div>
+    </main>
+    <aside class="side" id="side">
+      <nav class="tabs" role="tablist">
+        <button data-tab="issues" class="on" role="tab">Issues <span id="issue-count" class="count"></span></button>
+        <button data-tab="review" role="tab">✨ Design review</button>
+      </nav>
+      <section class="pane" id="tab-issues"><p class="muted pad">Run a check to see layout issues on each device.</p></section>
+      <section class="pane" id="tab-review" hidden></section>
+    </aside>
+  </div>
+  <script src="devices.js"></script>
+</body>
+</html>

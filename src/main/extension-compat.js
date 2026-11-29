@@ -244,8 +244,8 @@ function setupExtensionCompat(session, d) {
     }
   };
 
-  ses.registerPreloadScript({ id: 'convertium-compat-sw', type: 'service-worker', filePath: PRELOAD });
-  ses.registerPreloadScript({ id: 'convertium-compat-frame', type: 'frame', filePath: PRELOAD });
+  ses.registerPreloadScript({ id: 'cove-compat-sw', type: 'service-worker', filePath: PRELOAD });
+  ses.registerPreloadScript({ id: 'cove-compat-frame', type: 'frame', filePath: PRELOAD });
   registerFrameHandlers();
 
   ses.serviceWorkers.on('running-status-changed', ({ runningStatus, versionId }) => {

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' cove://shared; img-src 'self' cove://shared data:; script-src 'self'; style-src 'self' cove://shared" />
+  <title>Test report</title>
+  <link rel="icon" href="cove://shared/logo.svg" />
+  <link rel="stylesheet" href="cove://shared/base.css" />
+  <link rel="stylesheet" href="report.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <img id="logo" src="cove://shared/logo.svg" alt="" width="30" height="30" />
+      <div class="title">
+        <h1>Test report</h1>
+        <div id="meta" class="meta"></div>
+      </div>
+      <div class="grow"></div>
+      <button id="download" class="btn secondary" hidden>Download report</button>
+    </div>
+  </header>
+  <main class="wrap" id="main">
+    <p class="muted" id="loading">Loading report…</p>
+  </main>
+  <footer class="wrap foot" id="foot"></footer>
+  <script src="report.js"></script>
+</body>
+</html>

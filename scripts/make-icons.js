@@ -82,7 +82,7 @@ async function art(kind, w, h, scale, svgUrl, font) {
     glow(w * 0.5, h * 0.3, 140, 'rgba(255,122,26,0.30)');
     x.drawImage(logo, (w - 96) / 2, 54, 96, 96);
     x.fillStyle = '#f3f4f7'; x.textAlign = 'center';
-    x.font = '700 22px ' + font; x.fillText('Convertium', w / 2, 184);
+    x.font = '700 22px ' + font; x.fillText('Cove', w / 2, 184);
     x.fillStyle = '#a9aebb'; x.font = '500 11.5px ' + font; x.fillText('by GetConvertor', w / 2, 204);
     x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(24, h - 40, w - 48, 1);
     x.fillStyle = '#7d828e'; x.font = '500 10px ' + font; x.fillText('getconvertor.com', w / 2, h - 20);
@@ -94,9 +94,9 @@ async function art(kind, w, h, scale, svgUrl, font) {
     glow(w * 0.2, h * 0.05, 260, 'rgba(255,122,26,0.22)');
     glow(w * 0.95, h * 0.9, 260, 'rgba(124,58,237,0.18)');
     x.drawImage(logo, 24, 22, 30, 30);
-    x.fillStyle = '#f3f4f7'; x.font = '700 17px ' + font; x.textAlign = 'left'; x.fillText('Convertium', 62, 43);
+    x.fillStyle = '#f3f4f7'; x.font = '700 17px ' + font; x.textAlign = 'left'; x.fillText('Cove', 62, 43);
     x.fillStyle = '#a9aebb'; x.font = '500 13px ' + font; x.textAlign = 'center';
-    x.fillText('Drag Convertium into Applications to install', w / 2, h - 34);
+    x.fillText('Drag Cove into Applications to install', w / 2, h - 34);
     // arrow between the app icon (x=140) and Applications (x=400), centered at y=190
     x.strokeStyle = 'rgba(255,138,76,0.9)'; x.lineWidth = 3; x.lineCap = 'round'; x.lineJoin = 'round';
     x.beginPath(); x.moveTo(218, 190); x.lineTo(320, 190); x.stroke();

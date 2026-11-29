@@ -12,7 +12,7 @@
   }
 
   const els = {
-    tabs: $('tabs'), address: $('address'), omnibox: $('omnibox'), siteIcon: $('site-icon'), urlDisplay: $('url-display'),
+    tabs: $('tabs'), address: $('address'), omnibox: $('omnibox'), siteIcon: $('site-icon'), devBadge: $('dev-badge'), urlDisplay: $('url-display'),
     back: $('back'), forward: $('forward'), reload: $('reload'), star: $('star'), zoom: $('zoom-badge'),
     findbar: $('findbar'), findBox: document.querySelector('.find-box'), findInput: $('find-input'), findCount: $('find-count'),
     dlRing: $('dl-ring'), downloads: $('downloads'), crash: $('crash'), bookmarksBar: $('bookmarks-bar'),
@@ -28,7 +28,7 @@
     audio: '<svg viewBox="0 0 20 20"><path d="M3.5 8h3l4-3.5v11l-4-3.5h-3z"/><path d="M13.5 7.5a3.5 3.5 0 0 1 0 5M15.5 5.5a6.4 6.4 0 0 1 0 9"/></svg>',
     muted: '<svg viewBox="0 0 20 20"><path d="M3.5 8h3l4-3.5v11l-4-3.5h-3z"/><path d="m13.5 8 4 4M17.5 8l-4 4"/></svg>',
     globe: '<svg class="globe" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.8"/><path d="M3.2 10h13.6M10 3.2c-2.3 2.4-2.3 11.2 0 13.6M10 3.2c2.3 2.4 2.3 11.2 0 13.6"/></svg>',
-    brand: '<svg viewBox="0 0 20 20" style="color:var(--accent)"><path d="M5.8 7.2A5 5 0 0 1 14.6 7.5"/><path d="M14.3 4.8v2.9h-2.9"/><path d="M14.2 12.8a5 5 0 0 1-8.8-.3"/><path d="M5.7 15.2v-2.9h2.9"/></svg>',
+    brand: '<svg viewBox="0 0 20 20" style="color:var(--accent)"><path d="M14.84 12.16A5.3 5.3 0 1 1 12.32 5.24" stroke-width="2.4" stroke-linecap="butt"/><circle cx="14.98" cy="8.19" r="1.25" fill="currentColor" stroke="none"/></svg>',
   };
 
   // ---------------------------------------------------------------- tabs
@@ -171,6 +171,7 @@
     els.zoom.hidden = t.zoom === 100;
     els.zoom.textContent = `${t.zoom}%`;
     els.crash.hidden = !t.crashed;
+    els.devBadge.hidden = !t.devMode;
     if (els.actions && !isPrivate) els.actions.setAttribute('tab', String(t.id));
 
     let kind = 'search';
@@ -178,7 +179,7 @@
     else if (t.secure) kind = 'secure';
     else if (t.url && /^http:/.test(t.url)) kind = 'insecure';
     els.siteIcon.dataset.kind = kind;
-    els.siteIcon.title = { secure: 'Connection is secure', insecure: 'Connection is not secure', internal: 'Convertium page', search: '' }[kind];
+    els.siteIcon.title = { secure: 'Connection is secure', insecure: 'Connection is not secure', internal: 'Cove page', search: '' }[kind];
 
     if (!editing && els.address.value !== t.url) els.address.value = t.url;
     if (!editing) renderUrlDisplay(t.url);
@@ -223,6 +224,8 @@
   $('menu').addEventListener('click', () => cv.send('menu:main'));
   $('extensions').addEventListener('click', () => cv.send('menu:extensions'));
   $('devhub').addEventListener('click', () => cv.send('devhub:toggle'));
+  els.devBadge.addEventListener('mousedown', (e) => e.preventDefault());
+  els.devBadge.addEventListener('click', () => cv.send('devhub:tests'));
   els.siteIcon.addEventListener('mousedown', (e) => { e.preventDefault(); cv.send('site:menu'); });
   cv.on('devhub:state', ({ open }) => $('devhub').classList.toggle('on', open));
   cv.on('ui:prefs', (p) => document.body.classList.toggle('reduce-motion', !!p.reduceMotion));

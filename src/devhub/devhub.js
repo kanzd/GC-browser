@@ -145,6 +145,7 @@
     renderConsole(true);
   }
   hub.on('hub:tab', applySnapshot);
+  hub.on('hub:pane', (name) => { if (document.querySelector(`#tabs button[data-pane="${CSS.escape(String(name))}"]`)) switchPane(name); });
   hub.on('hub:net', (list) => { list.forEach((r) => requests.set(r.id, r)); scheduleNet(); });
   hub.on('hub:console', (list) => { consoleItems.push(...list); if (consoleItems.length > 600) consoleItems = consoleItems.slice(-600); renderConsole(false, list); });
 
@@ -592,7 +593,7 @@
   function showCmp(mode) {
     const v = $('cmp-view');
     if (mode === 'side') v.innerHTML = `<div class="cmp-side"><figure><figcaption>A</figcaption><img src="${cmp.A.dataUrl}" alt="A"></figure><figure><figcaption>B</figcaption><img src="${cmp.B.dataUrl}" alt="B"></figure></div>`;
-    if (mode === 'diff') v.innerHTML = `<figcaption class="muted small">Changed pixels in red</figcaption><img src="${cmp.diffUrl}" alt="diff"><div class="bar nopad end"><a class="btn-s" download="convertium-diff.png" href="${cmp.diffUrl}">Save diff</a></div>`;
+    if (mode === 'diff') v.innerHTML = `<figcaption class="muted small">Changed pixels in red</figcaption><img src="${cmp.diffUrl}" alt="diff"><div class="bar nopad end"><a class="btn-s" download="cove-diff.png" href="${cmp.diffUrl}">Save diff</a></div>`;
     if (mode === 'slider' || mode === 'onion') {
       v.innerHTML = `<input type="range" min="0" max="100" value="50" id="cmp-range"><div class="slider-wrap" id="cmp-wrap"><img src="${cmp.A.dataUrl}" alt="A"><div class="top" id="cmp-top"><img src="${cmp.B.dataUrl}" alt="B" id="cmp-topimg"></div></div><div class="muted small">${mode === 'slider' ? 'Left: B · Right: A' : 'Drag to fade between A and B'}</div>`;
       const top = $('cmp-top');
@@ -705,6 +706,266 @@
     }
     if (m.type === 'changed' && wsFile && m.file.replace(/\\/g, '/') === wsFile && !wsDirty) openFile(wsFile);
   });
+
+  // ------------------------------------------------------------ Test Lab
+  const T = { state: null, sources: null, loadingSources: false, selected: new Set(), sourcesInit: false, reg: true, unit: true, signedIn: false, genText: '', open: new Set(), details: {}, error: '', notice: '' };
+  const testsPane = $('pane-tests');
+  const tRoot = $('t-root');
+  const testsVisible = () => testsPane.classList.contains('on');
+  const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 45 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : new Date(t).toLocaleDateString(); };
+  let tTimer = null;
+  function testsRefresh(now) {
+    clearTimeout(tTimer);
+    tTimer = setTimeout(async () => {
+      try { T.state = await hub.call('tests:state'); } catch (e) { T.error = e.message; }
+      $('rec-badge').hidden = !(T.state && T.state.devMode && !T.state.paused);
+      if (testsVisible()) renderTests();
+    }, now ? 0 : 140);
+  }
+  hub.on('hub:tests', (m) => {
+    if (T.state && T.state.origin && m.origin && m.origin !== T.state.origin) return;
+    if (m.kind === 'gen-text') {
+      T.genText += m.text;
+      const box = $('t-gen-out');
+      if (box) { box.textContent = T.genText.slice(-2600); box.scrollTop = box.scrollHeight; }
+      return;
+    }
+    if (m.kind === 'recording' && T.sources && !T.sources.length) T.sources = null;
+    if (m.kind === 'run-done') { T.notice = ''; }
+    testsRefresh();
+  });
+  hub.on('hub:tab', () => { T.sources = null; T.sourcesInit = false; T.details = {}; T.open.clear(); testsRefresh(); });
+  document.querySelector('#tabs button[data-pane="tests"]').addEventListener('click', () => testsRefresh(true));
+
+  const stIcon = (st) => (st === 'passed' ? '✓' : st === 'failed' || st === 'error' ? '✕' : st ? '·' : '');
+  const ACT = { goto: '↗', click: '◉', fill: '⌨', select: '▾', check: '☑', uncheck: '☐', press: '⏎' };
+
+  function loadSources() {
+    if (T.loadingSources) return;
+    T.loadingSources = true;
+    hub.call('tests:sources').then((list) => {
+      T.sources = list;
+      if (!T.sourcesInit && list.length) { T.sourcesInit = true; list.filter((x) => x.recommended).forEach((x) => T.selected.add(x.url)); }
+    }).catch(() => { T.sources = []; }).finally(() => { T.loadingSources = false; if (testsVisible()) renderTests(); });
+  }
+
+  function renderTests() {
+    const s = T.state;
+    if (!s) return;
+    if (!s.supported) { tRoot.innerHTML = '<div class="t-empty">Open your web app (an http:// or https:// page) in this tab to use Test Lab.</div>'; return; }
+    const host = s.origin.replace(/^https?:\/\//, '');
+    const P = [];
+    if (T.error) P.push(`<div class="t-banner bad">${esc(T.error)}<button class="t-x" data-t="dismiss">✕</button></div>`);
+    if (T.notice) P.push(`<div class="t-banner ok">${esc(T.notice)}<button class="t-x" data-t="dismiss">✕</button></div>`);
+
+    // Dev mode
+    if (!s.devMode) {
+      P.push(`<div class="t-hero"><div class="t-hero-title">Test Lab</div>
+        <p>Turn on <b>Dev mode</b> for <b>${esc(host)}</b>, then use your app as usual. Test Lab records what you do and how the app responds — and AI turns it into regression and unit tests you can run, compare and share.</p>
+        <button class="btn" data-t="dev-on">Turn on Dev mode</button>
+        <p class="t-fine">When you generate tests, the recorded steps and page text are sent to your AI model. Passwords and similar fields never leave this device.</p></div>`);
+    } else {
+      P.push(`<div class="t-status${s.paused ? ' paused' : ''}"><span class="t-dot"></span><b>${s.paused ? 'Paused' : 'Recording'}</b><span class="t-host">${esc(host)}</span><span class="grow"></span>
+        <button class="btn-s" data-t="${s.paused ? 'resume' : 'pause'}">${s.paused ? 'Resume' : 'Pause'}</button><button class="btn-s" data-t="dev-off">Turn off</button></div>`);
+    }
+
+    // Recording
+    if (s.devMode || s.stepCount) {
+      const issues = s.failedSeen || s.errorsSeen ? ` · <span class="t-bad">${s.failedSeen} failed request${s.failedSeen === 1 ? '' : 's'}, ${s.errorsSeen} error${s.errorsSeen === 1 ? '' : 's'}</span>` : '';
+      P.push(`<div class="t-sec"><div class="t-sec-h"><b>Recorded</b><span class="grow"></span>
+        <button class="btn-s" data-t="new-flow" title="Start a new user flow">New flow</button><button class="btn-s" data-t="clear">Clear</button></div>
+        <div class="t-sub muted">${s.stepCount} step${s.stepCount === 1 ? '' : 's'} · ${s.pages} page${s.pages === 1 ? '' : 's'}${issues}</div>`);
+      if (!s.steps.length) P.push('<div class="t-empty small">Use your app — clicks, typing and page changes show up here.</div>');
+      else {
+        P.push(`<ol class="t-steps">${s.steps.slice(-14).map((st) => `${st.flowStart ? '<li class="t-flow">Flow</li>' : ''}<li><span class="t-act">${ACT[st.action] || '•'}</span><span class="t-lbl">${esc(st.label)}</span>${st.navigatedTo ? `<span class="t-nav">→ ${esc(st.navigatedTo)}</span>` : ''}${st.failed ? `<span class="t-badge bad">${st.failed} failed</span>` : ''}${st.errors ? `<span class="t-badge bad">${st.errors} error${st.errors > 1 ? 's' : ''}</span>` : ''}</li>`).join('')}</ol>`);
+      }
+      P.push('</div>');
+    }
+
+    // Generate
+    const busy = s.busy;
+    if (T.sources === null) loadSources();
+    const srcList = T.sources === null ? '<div class="muted small">Looking at the app\'s scripts…</div>'
+      : !T.sources.length ? '<div class="muted small">No first-party scripts seen yet. Reload the page with Dev mode on.</div>'
+        : T.sources.map((x) => `<label class="t-src"><input type="checkbox" data-src="${esc(x.url)}"${T.selected.has(x.url) ? ' checked' : ''}><span class="mono t-path">${esc(x.path)}</span><span class="muted">${x.functions} fn · ${(x.size / 1024).toFixed(1)} kB</span>${x.recommended ? '<span class="t-badge">suggested</span>' : ''}</label>`).join('');
+    const canGen = s.aiConfigured && !busy && ((T.reg && s.stepCount > 0) || (T.unit && T.selected.size > 0));
+    P.push(`<div class="t-sec"><div class="t-sec-h"><b>Generate tests with AI</b></div>
+      <label class="chk t-opt"><input type="checkbox" data-t="opt-reg"${T.reg ? ' checked' : ''}> Regression tests from the recorded flows</label>
+      <label class="chk t-opt"><input type="checkbox" data-t="opt-unit"${T.unit ? ' checked' : ''}> Unit tests for the app's own code</label>
+      ${T.unit ? `<div class="t-sources">${srcList}</div>` : ''}
+      ${!s.aiConfigured ? '<div class="t-banner warn">Connect an AI model first (cloud or local). <a href="#" data-t="ai-settings">Open AI settings</a></div>' : ''}
+      <div class="t-row"><button class="btn" data-t="generate"${canGen ? '' : ' disabled'}>✨ Generate tests</button>${s.suite ? '<span class="t-fine">Replaces the chosen kinds of tests in the suite.</span>' : ''}</div>
+      ${busy === 'generate' ? `<div class="t-progress"><span class="t-spin"></span>Writing ${s.progress && s.progress.phase === 'unit' ? 'unit' : 'regression'} tests with ${esc(s.model || 'AI')}…<span class="grow"></span><button class="btn-s" data-t="cancel">Cancel</button></div><pre class="t-out" id="t-gen-out">${esc(T.genText.slice(-2600))}</pre>` : ''}
+    </div>`);
+
+    // Suite
+    if (s.suite && (s.suite.regression.length || s.suite.unit.length)) {
+      const st = s.lastStatuses || {};
+      const unitStatus = (f) => {
+        const keys = Object.keys(st).filter((k) => k.startsWith(`${f.name} › `) || k === `${f.name} (file)`);
+        if (!keys.length) return '';
+        return keys.some((k) => st[k] === 'failed' || st[k] === 'error') ? 'failed' : 'passed';
+      };
+      const row = (t, status, meta) => {
+        const open = T.open.has(t.id);
+        const d = T.details[t.id];
+        let detail = '';
+        if (open) {
+          if (!d) detail = '<div class="t-detail muted">Loading…</div>';
+          else if (d.kind === 'regression') detail = `<ol class="t-detail t-dsteps">${d.steps.map((x) => `<li>${esc(x.label)}</li>`).join('')}</ol>`;
+          else detail = `<pre class="t-detail t-code" data-scroll-key="code-${esc(t.id)}">${esc(d.code)}</pre>`;
+        }
+        return `<div class="t-test${open ? ' open' : ''}" data-row="${esc(t.id)}"><span class="t-st ${esc(status)}">${stIcon(status)}</span><span class="t-name">${esc(t.name)}</span>${meta}<button class="t-x" data-t="remove" data-id="${esc(t.id)}" title="Remove from suite">✕</button></div>${detail}`;
+      };
+      P.push(`<div class="t-sec"><div class="t-sec-h"><b>Test suite</b><span class="muted">${s.suite.regression.length} regression · ${s.suite.unit.length} unit file${s.suite.unit.length === 1 ? '' : 's'} · ${esc(s.suite.model || '')} · ${ago(s.suite.generatedAt)}</span></div>`);
+      if (s.suite.warnings.length) P.push(`<details class="t-notes"><summary>${s.suite.warnings.length} note${s.suite.warnings.length > 1 ? 's' : ''} from validating the AI output</summary><ul>${s.suite.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></details>`);
+      if (s.suite.regression.length) P.push(`<div class="t-group">Regression</div>${s.suite.regression.map((t) => row(t, st[t.name] || '', `${t.type === 'exploratory' ? '<span class="t-badge">exploratory</span>' : ''}<span class="muted t-meta">${t.steps} steps</span>`)).join('')}`);
+      if (s.suite.unit.length) P.push(`<div class="t-group">Unit</div>${s.suite.unit.map((f) => row(f, unitStatus(f), `<span class="muted t-meta">${f.tests} tests · ${esc(f.source.split('/').pop())}</span>`)).join('')}`);
+      P.push(`<div class="t-row"><button class="btn" data-t="run"${busy ? ' disabled' : ''}>▶ Run tests</button><button class="btn-s" data-t="export"${busy ? ' disabled' : ''}>Export…</button>
+        <label class="chk" title="Run regression tests with your cookies and logins instead of a clean session"><input type="checkbox" data-t="signed-in"${T.signedIn ? ' checked' : ''}> Use my signed-in session</label></div>`);
+      if (busy === 'run' && s.progress) {
+        const pct = s.progress.total ? Math.round((s.progress.done / s.progress.total) * 100) : 0;
+        P.push(`<div class="t-progress"><span class="t-spin"></span>Running ${esc(s.progress.current || '')}<span class="grow"></span>${s.progress.done}/${s.progress.total}<button class="btn-s" data-t="cancel">Stop</button></div><div class="t-bar"><span style="width:${pct}%"></span></div>`);
+      }
+      P.push('</div>');
+    }
+
+    // Latest run
+    if (s.lastRun) {
+      const r = s.lastRun, tt = r.totals;
+      P.push(`<div class="t-sec"><div class="t-sec-h"><b>Latest run</b><span class="muted">${ago(r.at)} · ${fmtMs(r.ms)}</span></div>
+        <div class="t-sum"><span class="pill ok">${tt.passed} passed</span>${tt.failed + tt.errors ? `<span class="pill bad">${tt.failed + tt.errors} failed</span>` : ''}${tt.visualChanges ? `<span class="pill warn">${tt.visualChanges} visual change${tt.visualChanges > 1 ? 's' : ''}</span>` : ''}</div>
+        ${r.newFailures ? `<div class="t-banner bad">${r.newFailures} new regression${r.newFailures > 1 ? 's' : ''} since the previous run</div>` : ''}
+        <div class="t-row"><button class="btn" data-t="report" data-run="${esc(r.id)}">Open report</button><button class="btn-s" data-t="download" data-run="${esc(r.id)}">Download</button></div>
+        ${s.runs.length > 1 ? `<div class="t-hist">${s.runs.slice(0, 8).reverse().map((x) => { const den = Math.max(1, x.totals.tests - x.totals.skipped); const p = x.totals.passed / den; return `<span class="t-h ${x.totals.failed + x.totals.errors ? 'bad' : 'ok'}" style="--h:${Math.max(0.12, p).toFixed(2)}" title="${esc(new Date(x.at).toLocaleString())}: ${Math.round(p * 100)}% passed"></span>`; }).join('')}<span class="muted small">pass rate, last ${Math.min(8, s.runs.length)} runs</span></div>` : ''}
+      </div>`);
+    }
+    // Re-rendering replaces the DOM: keep the scroll position of open code views.
+    const keep = {};
+    tRoot.querySelectorAll('[data-scroll-key]').forEach((x) => { keep[x.dataset.scrollKey] = x.scrollTop; });
+    tRoot.innerHTML = P.join('');
+    tRoot.querySelectorAll('[data-scroll-key]').forEach((x) => { if (keep[x.dataset.scrollKey]) x.scrollTop = keep[x.dataset.scrollKey]; });
+    const list = tRoot.querySelector('.t-steps');
+    if (list) list.scrollTop = list.scrollHeight; // keep the latest steps in view while recording
+  }
+
+  const act = async (fn) => { T.error = ''; try { const r = await fn(); return r; } catch (e) { T.error = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); renderTests(); return null; } };
+  tRoot.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.src) { if (t.checked) T.selected.add(t.dataset.src); else T.selected.delete(t.dataset.src); renderTests(); return; }
+    if (t.dataset.t === 'opt-reg') T.reg = t.checked;
+    if (t.dataset.t === 'opt-unit') T.unit = t.checked;
+    if (t.dataset.t === 'signed-in') T.signedIn = t.checked;
+    renderTests();
+  });
+  tRoot.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-t]');
+    const rowEl = e.target.closest('[data-row]');
+    if (!b && rowEl) {
+      const id = rowEl.dataset.row;
+      if (T.open.has(id)) T.open.delete(id); else { T.open.add(id); if (!T.details[id]) hub.call('tests:detail', id).then((d) => { T.details[id] = d; renderTests(); }); }
+      renderTests();
+      return;
+    }
+    if (!b || b.tagName === 'INPUT' || b.tagName === 'LABEL') return;
+    e.preventDefault();
+    switch (b.dataset.t) {
+      case 'dismiss': T.error = ''; T.notice = ''; renderTests(); break;
+      case 'dev-on': await act(() => hub.call('tests:devMode', true)); T.sources = null; testsRefresh(true); break;
+      case 'dev-off': await act(() => hub.call('tests:devMode', false)); testsRefresh(true); break;
+      case 'pause': await act(() => hub.call('tests:pause', true)); testsRefresh(true); break;
+      case 'resume': await act(() => hub.call('tests:pause', false)); testsRefresh(true); break;
+      case 'new-flow': await act(() => hub.call('tests:newFlow')); testsRefresh(true); break;
+      case 'clear': if (confirm('Clear the recorded steps?')) { await act(() => hub.call('tests:clear')); testsRefresh(true); } break;
+      case 'ai-settings': hub.call('openSettings', '#ai'); break;
+      case 'generate':
+        T.genText = '';
+        T.details = {};
+        act(() => hub.call('tests:generate', { regression: T.reg && T.state.stepCount > 0, unit: T.unit, sources: T.unit ? [...T.selected] : [] }))
+          .then((r) => { if (r) T.notice = 'Tests generated. Review them below, then run the suite.'; testsRefresh(true); });
+        setTimeout(() => testsRefresh(true), 60);
+        break;
+      case 'cancel': hub.call('tests:cancel'); break;
+      case 'run':
+        act(() => hub.call('tests:run', { signedIn: T.signedIn })).then(() => testsRefresh(true));
+        setTimeout(() => testsRefresh(true), 60);
+        break;
+      case 'export': {
+        const r = await act(() => hub.call('tests:export'));
+        if (r) { T.notice = `Exported ${r.files.length} files to ${r.dir}`; renderTests(); }
+        break;
+      }
+      case 'report': hub.call('tests:report', b.dataset.run); break;
+      case 'download': act(() => hub.call('tests:download', b.dataset.run)); break;
+      case 'remove': await act(() => hub.call('tests:remove', b.dataset.id)); testsRefresh(true); break;
+      default:
+    }
+  });
+  testsRefresh(true);
+
+  // ------------------------------------------------------------------ SEO
+  const seoRoot = $('seo-root');
+  const SEO = { result: null, busy: false, error: '', showPass: false, aiOpen: false };
+  const SEO_ICON = { pass: '✓', warn: '!', fail: '✕', info: 'i' };
+  const seoGrade = (n) => (n >= 90 ? 'good' : n >= 60 ? 'mid' : 'low');
+  function seoRender() {
+    const r = SEO.result;
+    const head = `<div class="seo-head"><div class="grow"><b>SEO</b><div class="muted small ellipsis">${r ? esc(r.url) : 'Check this page the way a search engine reads it.'}</div></div>
+      <button class="btn" data-s="run"${SEO.busy ? ' disabled' : ''}>${SEO.busy ? 'Analysing…' : r ? 'Analyse again' : 'Analyse page'}</button></div>`;
+    const err = SEO.error ? `<div class="t-banner bad">${esc(SEO.error)}</div>` : '';
+    if (!r) {
+      seoRoot.innerHTML = head + err + (SEO.busy ? '<div class="pad muted">Reading the rendered page, the server HTML, robots.txt, the sitemap and internal links…</div>'
+        : '<div class="seo-empty"><p>Scores the page on <b>content</b>, <b>crawling &amp; indexing</b>, <b>social sharing</b>, <b>structured data</b> and <b>speed &amp; mobile</b>, with previews of how it looks in search results and when shared. Then AI suggests what to fix first.</p></div>');
+      return;
+    }
+    const order = { fail: 0, warn: 1, info: 2, pass: 3 };
+    const counts = { fail: 0, warn: 0, info: 0, pass: 0 };
+    r.checks.forEach((c) => { counts[c.status]++; });
+    const P = [head, err];
+    P.push(`<div class="seo-top"><div class="seo-ring ${seoGrade(r.score)}" style="--p:${r.score / 100}"><span>${r.score}</span></div>
+      <div class="seo-cats">${r.categories.map((c) => `<div class="seo-cat"><span class="ellipsis">${esc(c.name)}</span><span class="seo-meter"><i class="${seoGrade(c.score)}" style="width:${c.score}%"></i></span><b>${c.score}</b></div>`).join('')}</div></div>
+      <div class="seo-counts"><span class="pill s-fail">${counts.fail} to fix</span><span class="pill s-warn">${counts.warn} to improve</span><span class="pill s-pass">${counts.pass} passed</span><span class="muted small">${(r.ms / 1000).toFixed(1)} s</span></div>`);
+    const pv = r.preview;
+    P.push(`<div class="seo-sub">Search result preview</div><div class="serp"><div class="serp-site"><span class="fav">${esc((pv.host || '?')[0].toUpperCase())}</span><div><div>${esc(pv.host)}</div><div class="muted small">${esc(`${pv.origin || `https://${pv.host}`}${pv.path === '/' ? '' : pv.path.replace(/\//g, ' › ')}`)}</div></div></div>
+      <div class="serp-title">${esc(pv.title.length > 62 ? `${pv.title.slice(0, 60)}…` : pv.title)}</div><div class="serp-desc">${esc((pv.description || '').length > 158 ? `${pv.description.slice(0, 155)}…` : pv.description || '')}</div></div>`);
+    P.push(`<div class="seo-sub">Link preview when shared</div><div class="og">${pv.og.image ? `<div class="og-img" style="background-image:url('${esc(pv.og.image)}')"></div>` : '<div class="og-img none">No og:image — most apps show a plain link</div>'}
+      <div class="og-body"><div class="muted small">${esc(pv.og.site)}</div><div class="og-title">${esc(pv.og.title || pv.title)}</div><div class="muted small">${esc((pv.og.description || '').slice(0, 120))}</div></div></div>`);
+    P.push(`<div class="seo-ai" id="seo-ai">${SEO.aiOpen ? '' : '<button class="btn" data-s="ai">✨ What should I fix first?</button>'}</div>`);
+    const cats = [...new Set(r.checks.map((c) => c.catName))];
+    for (const cat of cats) {
+      const list = r.checks.filter((c) => c.catName === cat).sort((a, b) => order[a.status] - order[b.status]);
+      const visible = list.filter((c) => SEO.showPass || c.status !== 'pass');
+      const hiddenPass = list.length - visible.length;
+      P.push(`<div class="seo-sub">${esc(cat)}</div>${visible.map((c) => `<details class="seo-chk ${c.status}"${c.status === 'fail' ? ' open' : ''}><summary><span class="ic">${SEO_ICON[c.status]}</span><span class="grow">${esc(c.title)}</span></summary>
+        ${c.detail ? `<div class="d">${esc(c.detail)}</div>` : ''}${c.fix && c.status !== 'pass' ? `<div class="fix">${esc(c.fix)}</div>` : ''}${c.items && c.items.length ? `<ul>${c.items.map((x) => `<li class="mono">${esc(x)}</li>`).join('')}</ul>` : ''}</details>`).join('')}
+        ${hiddenPass ? `<button class="seo-more" data-s="pass">${hiddenPass} passed check${hiddenPass > 1 ? 's' : ''}</button>` : ''}`);
+    }
+    const aiHolder = SEO.aiOpen ? $('seo-ai') : null;
+    const keep = aiHolder ? [...aiHolder.childNodes] : null;
+    seoRoot.innerHTML = P.join('');
+    if (keep) $('seo-ai').append(...keep);
+  }
+  seoRoot.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-s]');
+    if (!b) return;
+    if (b.dataset.s === 'run') {
+      SEO.busy = true; SEO.error = ''; SEO.aiOpen = false; seoRender();
+      try { SEO.result = await hub.call('seo:analyze'); } catch (err) { SEO.error = String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); }
+      SEO.busy = false; seoRender();
+    } else if (b.dataset.s === 'ai') {
+      SEO.aiOpen = true;
+      const holder = $('seo-ai');
+      holder.innerHTML = '';
+      aiBox(holder, { kind: 'seo', id: 0 });
+    } else if (b.dataset.s === 'pass') { SEO.showPass = true; seoRender(); }
+  });
+  document.querySelector('#tabs button[data-pane="seo"]').addEventListener('click', async () => {
+    if (!SEO.result && !SEO.busy) { SEO.result = await hub.call('seo:last'); }
+    seoRender();
+  });
+  hub.on('hub:tab', () => { SEO.result = null; SEO.error = ''; SEO.aiOpen = false; seoRender(); });
+  seoRender();
+  $('cmp-devices').addEventListener('click', () => hub.call('openDevices'));
 
   hub.call('snapshot').then(applySnapshot);
 })();

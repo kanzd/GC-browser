@@ -1,4 +1,4 @@
-/* Convertium browser chrome.
+/* Cove browser chrome.
    Colours follow the OS light/dark setting (or the theme chosen in Settings).
    Keep --strip in sync with CHROME_COLORS in src/main/constants.js. */
 
@@ -345,6 +345,28 @@ body.darwin.fullscreen #tabstrip { padding-left: 8px; }
 #url-display .host { color: var(--text); }
 #omnibox.pretty:not(:focus-within) #url-display { display: flex; }
 #omnibox.pretty:not(:focus-within) #address { color: transparent; }
+
+#dev-badge {
+  flex: none;
+  margin-left: 7px;
+  padding: 2px 7px 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#dev-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+#dev-badge:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+#dev-badge[hidden] { display: none; }
 
 #zoom-badge {
   margin: 0 2px;

@@ -9,7 +9,7 @@ const SEND = new Set([
   'bookmark:toggle', 'bookmark:open', 'bookmark:menu',
   'find:query', 'find:stop',
   'menu:main', 'menu:downloads', 'menu:extensions',
-  'devhub:toggle', 'site:menu',
+  'devhub:toggle', 'devhub:tests', 'site:menu',
 ]);
 
 const RECEIVE = new Set([

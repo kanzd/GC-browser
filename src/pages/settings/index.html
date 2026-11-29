@@ -2,15 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' convertium://shared; img-src 'self' convertium://shared https: data:; script-src 'self'; style-src 'self' convertium://shared" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' cove://shared; img-src 'self' cove://shared https: data:; script-src 'self'; style-src 'self' cove://shared" />
   <title>Settings</title>
-  <link rel="icon" href="convertium://shared/logo.svg" />
-  <link rel="stylesheet" href="convertium://shared/base.css" />
+  <link rel="icon" href="cove://shared/logo.svg" />
+  <link rel="stylesheet" href="cove://shared/base.css" />
   <link rel="stylesheet" href="settings.css" />
 </head>
 <body>
   <header class="page-header">
-    <img src="convertium://shared/logo.svg" alt="" />
+    <img src="cove://shared/logo.svg" alt="" />
     <h1>Settings</h1>
   </header>
   <main class="content">
@@ -35,7 +35,7 @@
         <select id="searchEngine"></select>
       </div>
       <div class="row">
-        <div class="label"><strong>On startup</strong><span>What to show when Convertium opens.</span></div>
+        <div class="label"><strong>On startup</strong><span>What to show when Cove opens.</span></div>
         <select id="startup">
           <option value="newtab">Open the New Tab page</option>
           <option value="restore">Continue where you left off</option>
@@ -44,7 +44,7 @@
       <div class="row">
         <div class="label"><strong>Home page</strong><span id="home-desc">Opened by the Home button and in new windows.</span></div>
         <select id="homepage">
-          <option value="convertium://newtab/">New Tab page</option>
+          <option value="cove://newtab/">New Tab page</option>
           <option value="https://getconvertor.com">GetConvertor</option>
         </select>
       </div>
@@ -98,7 +98,7 @@
         <label class="switch"><input type="checkbox" id="reduceMotion" /><span></span></label>
       </div>
       <div class="row" id="restart-row" hidden>
-        <div class="label"><strong>Restart required</strong><span>Some changes take effect after restarting Convertium.</span></div>
+        <div class="label"><strong>Restart required</strong><span>Some changes take effect after restarting Cove.</span></div>
         <button class="btn" id="relaunch">Restart now</button>
       </div>
     </div>
@@ -106,7 +106,7 @@
     <div class="section-title" id="compat">Compatibility</div>
     <div class="card">
       <div class="row">
-        <div class="label"><strong>Older websites</strong><span>For a site that says your browser isn't supported, click the icon left of the address and choose <em>Compatibility Mode</em>. Convertium also supports <code>prompt()</code> and <code>showModalDialog()</code>, which modern Chromium removed.</span></div>
+        <div class="label"><strong>Older websites</strong><span>For a site that says your browser isn't supported, click the icon left of the address and choose <em>Compatibility Mode</em>. Cove also supports <code>prompt()</code> and <code>showModalDialog()</code>, which modern Chromium removed.</span></div>
       </div>
       <div class="row">
         <div class="label"><strong>Backspace goes back</strong><span>Classic browser behaviour: press Backspace (outside text fields) to go back.</span></div>
@@ -115,7 +115,7 @@
       <div id="compat-sites"></div>
       <div class="row">
         <div class="label"><strong>Older extensions</strong><span>Install Manifest V2 or other extensions from a .crx / .zip file or a folder.</span></div>
-        <a class="btn secondary" href="convertium://extensions/">Manage extensions</a>
+        <a class="btn secondary" href="cove://extensions/">Manage extensions</a>
       </div>
     </div>
 
@@ -134,20 +134,20 @@
     <div class="section-title">Browser</div>
     <div class="card">
       <div class="row">
-        <div class="label"><strong>Default browser</strong><span>Open web links from other apps in Convertium.</span></div>
+        <div class="label"><strong>Default browser</strong><span>Open web links from other apps in Cove.</span></div>
         <button class="btn secondary" id="default-browser">Make default</button>
       </div>
       <div class="row">
         <div class="label"><strong>Extensions</strong><span>Install and manage Chrome extensions.</span></div>
-        <a class="btn secondary" href="convertium://extensions/">Manage</a>
+        <a class="btn secondary" href="cove://extensions/">Manage</a>
       </div>
     </div>
 
     <div class="section-title" id="about">About</div>
     <div class="card about">
-      <img src="convertium://shared/logo.svg" alt="" width="52" height="52" />
+      <img src="cove://shared/logo.svg" alt="" width="52" height="52" />
       <div>
-        <strong>Convertium</strong>
+        <strong>Cove</strong>
         <span id="version"></span>
         <dl id="facts"></dl>
       </div>

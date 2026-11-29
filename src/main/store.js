@@ -2,10 +2,11 @@
 const fs = require('fs');
 const path = require('path');
 const { app } = require('electron');
+const { DATA_FILE, LEGACY } = require('./constants');
 
 const DEFAULTS = {
   searchEngine: 'google',
-  homepage: 'convertium://newtab/',
+  homepage: 'cove://newtab/',
   theme: 'system', // system | light | dark
   startup: 'newtab', // newtab | restore
   showBookmarksBar: true,
@@ -33,15 +34,18 @@ const MAX_HISTORY = 5000;
 
 class Store {
   constructor() {
-    this.file = path.join(app.getPath('userData'), 'convertium-data.json');
+    this.file = path.join(app.getPath('userData'), DATA_FILE);
     this.data = { ...DEFAULTS };
+    // Data saved before the rename: take over the old file and its convertium:// addresses.
+    const legacyFile = path.join(app.getPath('userData'), LEGACY.dataFile);
+    try { if (!fs.existsSync(this.file) && fs.existsSync(legacyFile)) fs.renameSync(legacyFile, this.file); } catch { /* read-only profile */ }
     try {
-      const raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      const raw = JSON.parse(fs.readFileSync(this.file, 'utf8').replace(/convertium:\/\//g, 'cove://'));
       this.data = { ...DEFAULTS, ...raw };
     } catch {
       /* first run or corrupt file: use defaults */
     }
-    if (this.data.homepage === 'convertium://newtab') this.data.homepage = DEFAULTS.homepage; // pre-1.1 value
+    if (this.data.homepage === 'cove://newtab') this.data.homepage = DEFAULTS.homepage; // pre-1.1 value
     this.timer = null;
     this.listeners = new Set();
   }
@@ -97,7 +101,7 @@ class Store {
   }
 
   toggleBookmark(url, title, favicon) {
-    if (!url || url.startsWith('convertium://')) return false;
+    if (!url || url.startsWith('cove://')) return false;
     if (this.isBookmarked(url)) {
       this.removeBookmark(url);
       return false;

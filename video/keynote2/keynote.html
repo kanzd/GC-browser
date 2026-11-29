@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Cove — keynote film 2</title>
+<!--
+  Second keynote film: the browser, then a dark chapter for web-app developers
+  (Test Lab, Devices, SEO). Every frame is a pure function of time:
+  VIDEO.renderFrame(t) poses the stage for second t; render.js steps through it
+  at 60 fps and muxes soundtrack.wav (compose.js). Timing comes from timeline.js.
+  Open this file in a browser to preview it (click to play with sound).
+-->
+<style>
+  :root {
+    --paper: #f5f5f7; --ink: #1d1d1f; --gray: #6e6e73; --soft: #86868b; --accent: #e8590c;
+    --night: #0b0b0d; --night-ink: #f5f5f7; --night-gray: #8e8e93;
+    --display: "Inter Display", "Inter", "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+    --mono: "DejaVu Sans Mono", "Liberation Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #stage {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0;
+    background: var(--paper); color: var(--ink); font-family: var(--display);
+    -webkit-font-smoothing: antialiased; font-feature-settings: "ss01", "cv11";
+  }
+  .abs { position: absolute; will-change: transform, opacity; }
+  .scene { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
+  .h { font-weight: 650; letter-spacing: -0.045em; line-height: 1.02; white-space: nowrap; }
+  .gray { color: var(--gray); }
+  .accent { color: var(--accent); }
+  .line { display: block; overflow: hidden; padding: 0.06em 0.04em 0.12em; margin: -0.06em -0.04em -0.12em; }
+  .line > span { display: inline-block; will-change: transform; }
+  .body { font-family: "Inter", var(--display); font-size: 30px; line-height: 1.4; color: var(--gray); letter-spacing: -0.012em; font-weight: 450; }
+  .shot { display: block; filter: drop-shadow(0 30px 60px rgba(0, 0, 0, 0.13)); }
+  .panel { border-radius: 22px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,.04), 0 24px 70px rgba(0,0,0,.16); background: #fff; }
+  .panel img { display: block; width: 100%; }
+  .col { position: absolute; top: 0; width: 470px; }
+  .col .k { font-size: 44px; font-weight: 650; letter-spacing: -0.03em; color: var(--ink); margin: 26px 0 12px; }
+  .col .rule { height: 2px; background: var(--ink); transform-origin: 0 50%; }
+  .col .d { font-family: "Inter", var(--display); font-size: 25px; line-height: 1.42; color: var(--gray); letter-spacing: -0.01em; }
+  .wheel { position: absolute; left: 1060px; top: 0; height: 1080px; width: 760px; overflow: hidden;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 30%, #000 70%, transparent 100%); }
+  .wheel div { position: absolute; left: 0; font-size: 92px; font-weight: 650; letter-spacing: -0.04em; white-space: nowrap; }
+  .caption { font-family: "Inter", var(--display); font-size: 28px; font-weight: 550; color: var(--ink); letter-spacing: -0.015em; text-align: center; }
+  .caption span { display: block; font-weight: 450; color: var(--gray); margin-top: 4px; font-size: 22px; }
+  #fade { position: absolute; inset: 0; background: #000; pointer-events: none; }
+
+  /* Dark chapter */
+  #bgnight { position: absolute; inset: 0; opacity: 0; background:
+    radial-gradient(1100px 620px at 50% 38%, #1a120c 0%, rgba(11, 11, 13, 0) 70%), var(--night); }
+  .dk { color: var(--night-ink); }
+  .dk .gray { color: var(--night-gray); }
+  .dk .body { color: #a1a1a6; }
+  .dpanel { border-radius: 20px; overflow: hidden; background: #1d1e22; box-shadow: 0 0 0 1px rgba(255,255,255,.07), 0 30px 80px rgba(0,0,0,.55); }
+  .dpanel img { display: block; width: 100%; }
+  .glow { position: absolute; border-radius: 50%; pointer-events: none; filter: blur(30px); }
+  .pill { display: inline-block; font-family: "Inter", var(--display); font-weight: 600; letter-spacing: -0.005em; border-radius: 999px; }
+  .code { position: absolute; border-radius: 20px; background: #141519; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 30px 80px rgba(0,0,0,.5); overflow: hidden; }
+  .code .tabbar { height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 20px; background: #1b1c21; border-bottom: 1px solid rgba(255,255,255,.06); font-family: "Inter"; font-size: 19px; color: #c7c7cc; }
+  .code .tabbar i { width: 11px; height: 11px; border-radius: 50%; background: #3a3b41; display: inline-block; }
+  .code .tabbar b { margin-left: 10px; font-weight: 600; color: #f2f2f7; }
+  .code pre { margin: 0; padding: 18px 24px; font-family: var(--mono); color: #d6d6dc; white-space: pre; }
+  .code .ln { display: block; position: relative; }
+  .code .ln .hl { position: absolute; left: -24px; right: -24px; top: -1px; bottom: -1px; background: linear-gradient(90deg, rgba(255,138,61,.28), rgba(255,138,61,.08)); border-left: 4px solid #ff8a3d; transform-origin: 0 50%; }
+  .tk-k { color: #ff7ab2; } .tk-s { color: #fc6a5d; } .tk-c { color: #7f8c98; } .tk-n { color: #d9c97c; } .tk-f { color: #67b7a4; } .tk-p { color: #a5d8ff; }
+  .tree { position: absolute; border-radius: 20px; background: #141519; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 30px 80px rgba(0,0,0,.5); padding: 22px 26px; font-family: "Inter"; }
+  .tree .r { display: flex; align-items: center; gap: 12px; height: 52px; font-size: 23px; color: #e5e5ea; }
+  .tree .r .ic { width: 22px; height: 26px; border-radius: 3px; background: #3a3b41; position: relative; flex: none; }
+  .tree .r .ic.f { width: 26px; height: 20px; border-radius: 4px; background: #e8590c; }
+  .tree .r .tag { margin-left: auto; font-size: 17px; font-weight: 600; color: #9a9aa1; background: #24252b; padding: 4px 12px; border-radius: 999px; }
+  .tree .r .tag.pw { color: #7ee2a8; background: rgba(46, 204, 113, .12); }
+  .tree .r .tag.vt { color: #f7d56b; background: rgba(247, 213, 107, .12); }
+  .frame { position: absolute; background: #050506; box-shadow: 0 0 0 1px #2c2d33, 0 30px 70px rgba(0,0,0,.6); }
+  .frame .scr { position: absolute; overflow: hidden; background: #fff; }
+  .frame .scr img { position: absolute; left: 0; top: 0; display: block; will-change: transform; }
+  .devlabel { position: absolute; font-family: "Inter"; font-size: 20px; color: #a1a1a6; white-space: nowrap; text-align: center; }
+  .devlabel b { color: #f5f5f7; font-weight: 600; margin-right: 8px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bgnight"></div>
+  <div id="bgdark" class="abs" style="inset:0;background:#000;opacity:0"></div>
+
+  <!-- 1 · Intro -->
+  <section class="scene" id="intro">
+    <img class="abs" id="i-logo" src="assets/logo.svg" style="left:890px;top:300px;width:140px;height:140px" alt="" />
+    <div class="abs h" id="i-name" style="left:0;width:1920px;top:480px;text-align:center;font-size:150px"><span class="line"><span>Cove</span></span></div>
+    <div class="abs body" id="i-from" style="left:0;width:1920px;top:690px;text-align:center;font-size:34px">From GetConvertor.</div>
+  </section>
+
+  <!-- 2–3 · Hero + apps -->
+  <section class="scene" id="hero">
+    <div class="abs h" id="h-title" style="left:0;width:1920px;top:112px;text-align:center;font-size:92px"><span class="line"><span>Meet your new browser.</span></span></div>
+    <div class="abs" id="h-cam" style="left:0;top:0;width:1920px;height:1080px;transform-origin:0 0">
+      <img class="abs shot" id="h-win" src="assets/01-home.png" style="left:0;top:270px;width:1408px;height:976px" alt="" />
+    </div>
+    <div class="abs" id="a-veil" style="left:0;top:690px;width:1920px;height:390px;opacity:0;background:linear-gradient(180deg, rgba(245,245,247,0) 0, var(--paper) 150px)"></div>
+    <div class="abs h" id="a-title" style="left:0;width:1920px;top:850px;text-align:center;font-size:64px">
+      <span class="line"><span>Sixteen GetConvertor tools.</span></span>
+      <span class="line gray"><span>Each one a click away.</span></span>
+    </div>
+  </section>
+
+  <!-- 4 · Developer title -->
+  <section class="scene" id="devtitle">
+    <div class="abs h" id="d-title" style="left:0;width:1920px;top:330px;text-align:center;font-size:170px">
+      <span class="line gray"><span>Built for</span></span>
+      <span class="line"><span>developers.</span></span>
+    </div>
+  </section>
+
+  <!-- 5 · Network -->
+  <section class="scene" id="network">
+    <img class="abs shot" id="n-win" src="assets/03-network.png" style="left:256px;top:52px;width:1408px;height:976px" alt="" />
+    <div class="abs" id="n-text" style="left:150px;top:350px">
+      <div class="h" style="font-size:96px"><span class="line"><span>The Developer Hub.</span></span><span class="line gray"><span>Right beside the page.</span></span></div>
+      <div class="body" id="n-body" style="margin-top:34px;width:720px">Every request, its headers, payload and response — copy it as cURL, or send it straight to the built-in API tester.</div>
+    </div>
+    <div class="abs panel" id="n-panel" style="left:1190px;top:110px;width:520px"><img src="assets/hi-network.png" alt="" /></div>
+  </section>
+
+  <!-- 6 · AI -->
+  <section class="scene" id="ai">
+    <div class="abs" id="ai-text" style="left:150px;top:330px">
+      <div class="h" style="font-size:120px"><span class="line"><span>Errors,</span></span><span class="line"><span class="accent">explained.</span></span></div>
+      <div class="body" id="ai-body" style="margin-top:36px;width:640px">One click on a console error. AI reads the message, the stack and the code around it — then shows you the fix.</div>
+    </div>
+    <div class="abs panel" id="ai-panel" style="left:980px;top:150px;width:760px;border-radius:26px"><img src="assets/hi-ai-box.png" alt="" /></div>
+  </section>
+
+  <!-- 7 · Inspect & compare -->
+  <section class="scene" id="inspect">
+    <div class="abs h" id="x-title" style="left:0;width:1920px;top:112px;text-align:center;font-size:84px"><span class="line"><span>See inside. Side by side.</span></span></div>
+    <div class="abs" id="x-left" style="left:70px;top:300px;width:880px">
+      <img class="shot" src="assets/05-react.png" style="width:880px" alt="" />
+      <div class="caption" style="margin-top:6px">React components, inspected.<span>Props, state and hooks — highlighted on the page.</span></div>
+    </div>
+    <div class="abs" id="x-right" style="left:970px;top:300px;width:880px">
+      <img class="shot" src="assets/07-compare.png" style="width:880px" alt="" />
+      <div class="caption" style="margin-top:6px">Environments, compared.<span>Pixel-level differences between any two URLs.</span></div>
+    </div>
+  </section>
+
+  <!-- 8 · Test Lab title (dark) -->
+  <section class="scene dk" id="tltitle">
+    <div class="glow" id="tt-glow" style="left:460px;top:250px;width:1000px;height:520px;background:radial-gradient(closest-side, rgba(255,110,40,.55), rgba(255,110,40,0))"></div>
+    <div class="abs" id="tt-pill" style="left:0;width:1920px;top:318px;text-align:center"><span class="pill" style="font-size:24px;padding:9px 22px;color:#ff9a5c;box-shadow:inset 0 0 0 1.5px rgba(255,138,61,.55)">New in Cove</span></div>
+    <div class="abs h" id="tt-title" style="left:0;width:1920px;top:392px;text-align:center;font-size:210px;letter-spacing:-0.055em">
+      <span class="line"><span style="background:linear-gradient(92deg,#ff7a1a 10%,#ffb04a 60%,#ffd28a 100%);-webkit-background-clip:text;background-clip:text;color:transparent">Test Lab.</span></span>
+    </div>
+    <div class="abs body" id="tt-sub" style="left:0;width:1920px;top:668px;text-align:center;font-size:40px;color:#c7c7cc">Use your app. Get a test suite.</div>
+  </section>
+
+  <!-- 9 · Dev mode + recording -->
+  <section class="scene dk" id="tlrecord">
+    <img class="abs" id="tr-win" src="assets/tl-03-recording.png" style="left:256px;top:52px;width:1408px;height:976px;transform-origin:50% 50%" alt="" />
+    <div class="abs" id="tr-text" style="left:150px;top:300px">
+      <div class="h" style="font-size:96px"><span class="line"><span>Switch on Dev mode.</span></span><span class="line gray"><span>Then use your app.</span></span></div>
+      <div class="body" id="tr-body" style="margin-top:34px;width:700px">Test Lab records every click and keystroke — and how your app responded.</div>
+    </div>
+    <div class="abs dpanel" id="tr-omni" style="left:1090px;top:170px;width:660px;height:66px;border-radius:16px">
+      <img src="assets/tl-hi-omnibox.png" alt="" style="width:1476px;max-width:none;margin:1px 0 0 -14px" />
+    </div>
+    <div class="abs dpanel" id="tr-panel" style="left:1090px;top:262px;width:660px"><img src="assets/tl-hi-recording.png" alt="" /></div>
+  </section>
+
+  <!-- 10 · AI writes the tests -->
+  <section class="scene dk" id="tlgen">
+    <div class="abs" id="tg-text" style="left:150px;top:96px">
+      <div class="h" style="font-size:92px"><span class="line"><span>AI writes the tests.</span></span><span class="line gray"><span>Regression and unit.</span></span></div>
+    </div>
+    <div class="abs body" id="tg-body" style="left:1120px;top:124px;width:650px;font-size:28px">From the flows you recorded, and the code your app actually runs. Where the code looks wrong, the test says so.</div>
+    <div class="abs dpanel" id="tg-suite" style="left:150px;top:390px;width:600px"><img src="assets/tl-hi-suite.png" alt="" /></div>
+    <div class="code" id="tg-code" style="left:800px;top:390px;width:970px">
+      <div class="tabbar"><i></i><i></i><i></i><b>money.test.js</b><span style="margin-left:auto;color:#8e8e93;font-size:16px">generated · claude-opus-5-5</span></div>
+      <pre id="tg-pre" style="font-size:18px;line-height:28px"></pre>
+    </div>
+  </section>
+
+  <!-- 11 · Run -->
+  <section class="scene dk" id="tlrun">
+    <div class="abs h" id="tu-title" style="left:0;width:1920px;top:96px;text-align:center;font-size:92px"><span class="line"><span>Run them. In seconds.</span></span></div>
+    <div class="abs dpanel" id="tu-prog" style="left:330px;top:262px;width:600px"><img src="assets/tl-hi-run1-progress.png" alt="" /></div>
+    <div class="abs dpanel" id="tu-res" style="left:330px;top:262px;width:600px"><img src="assets/tl-hi-run2-suite.png" alt="" /></div>
+    <div class="abs" id="tu-count" style="left:1010px;top:300px">
+      <div class="h" style="font-size:150px;letter-spacing:-0.05em"><span id="tu-num">0.0</span><span class="gray" style="font-size:90px"> s</span></div>
+      <div class="body" style="margin-top:10px;width:700px;font-size:28px">7 regression flows in a real browser window and 43 unit tests — 50 in all.</div>
+    </div>
+    <div class="abs dpanel" id="tu-latest" style="left:1010px;top:640px;width:640px"><img src="assets/tl-hi-run2-latest.png" alt="" /></div>
+  </section>
+
+  <!-- 12 · Report -->
+  <section class="scene dk" id="tlreport">
+    <div class="abs h" id="tp-title" style="left:0;width:1920px;top:62px;text-align:center;font-size:74px"><span class="line"><span>A report your whole team can read.</span></span></div>
+    <div class="abs" id="tp-win" style="left:397px;top:205px;width:1126px;height:781px;transform-origin:50% 0">
+      <img src="assets/tl-07-report.png" alt="" style="position:absolute;left:0;top:0;width:1126px" />
+      <div id="tp-view" style="position:absolute;left:35.2px;top:112.8px;width:1044px;height:620px;overflow:hidden;background:#1b1c20">
+        <img id="tp-scroll" src="assets/tl-report-scroll.jpg" alt="" style="position:absolute;left:0;top:0;width:1044px" />
+        <div style="position:absolute;left:0;top:0;width:1044px;height:57px;overflow:hidden;border-bottom:1px solid #34363d">
+          <img src="assets/tl-report-scroll.jpg" alt="" style="position:absolute;left:0;top:0;width:1044px" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 13 · Visual diff -->
+  <section class="scene dk" id="tlvisual">
+    <div class="abs" id="tv-text" style="left:150px;top:96px">
+      <div class="h" style="font-size:92px"><span class="line"><span>Catch what changed.</span></span><span class="line gray"><span>Down to the pixel.</span></span></div>
+    </div>
+    <div class="abs body" id="tv-body" style="left:1120px;top:124px;width:650px;font-size:28px">Each run is compared with the screenshots you accepted last time. Here, a card quietly went missing.</div>
+    <div class="abs" id="tv-a" style="left:150px;top:390px;width:800px">
+      <div class="body" style="font-size:24px;margin-bottom:14px;color:#a1a1a6">Last release</div>
+      <div class="dpanel" style="border-radius:14px"><img src="assets/tl-vis-base.png" alt="" /></div>
+    </div>
+    <div class="abs" id="tv-b" style="left:970px;top:390px;width:800px">
+      <div class="body" style="font-size:24px;margin-bottom:14px;color:#a1a1a6;position:relative;height:34px"><span id="tv-lab1" style="position:absolute;left:0;top:0">This release</span><span id="tv-lab2" style="position:absolute;left:0;top:0;opacity:0;color:#ff8f8f">Difference · 2.75% of pixels</span></div>
+      <div class="dpanel" style="border-radius:14px;position:relative"><img src="assets/tl-vis-new.png" alt="" /><img id="tv-diff" src="assets/tl-vis-diff.jpg" alt="" style="position:absolute;inset:0;opacity:0;height:100%" />
+        <div id="tv-ring" style="position:absolute;left:566px;top:56px;width:223px;height:69px;border-radius:12px;box-shadow:0 0 0 4px #ff4d4d, 0 0 40px rgba(255,77,77,.6);opacity:0"></div></div>
+    </div>
+    <div class="abs" id="tv-pill" style="left:0;width:1920px;top:946px;text-align:center"><span class="pill" style="font-size:26px;padding:12px 26px;color:#ff8f8f;background:rgba(255,77,77,.13);box-shadow:inset 0 0 0 1.5px rgba(255,77,77,.35)">1 new regression since the previous run</span></div>
+  </section>
+
+  <!-- 14 · Export to CI -->
+  <section class="scene dk" id="tlexport">
+    <div class="abs" id="te-text" style="left:150px;top:96px">
+      <div class="h" style="font-size:92px"><span class="line"><span>Take them to CI.</span></span><span class="line gray"><span>Playwright and Vitest.</span></span></div>
+    </div>
+    <div class="abs body" id="te-body" style="left:1120px;top:124px;width:650px;font-size:28px">Export writes real test files into your project, so the same suite runs on every pull request.</div>
+    <div class="tree" id="te-tree" style="left:150px;top:390px;width:560px"></div>
+    <div class="code" id="te-code" style="left:760px;top:390px;width:1010px">
+      <div class="tabbar"><i></i><i></i><i></i><b>tests/cove/regression.spec.js</b></div>
+      <pre id="te-pre" style="font-size:18px;line-height:29px"></pre>
+    </div>
+  </section>
+
+  <!-- 15 · Devices -->
+  <section class="scene dk" id="devices">
+    <div class="abs" id="dv-text" style="left:150px;top:86px">
+      <div class="h" style="font-size:92px"><span class="line"><span>Every screen.</span></span><span class="line gray"><span>At once.</span></span></div>
+    </div>
+    <div class="abs body" id="dv-body" style="left:1120px;top:112px;width:650px;font-size:28px">Your page on phones, tablets and desktops side by side. Scroll one, they all follow.</div>
+    <div class="abs" id="dv-row" style="left:0;top:0;width:1920px;height:1080px"></div>
+    <div class="abs" id="dv-ui" style="left:0;top:0;width:1920px;height:1080px;opacity:0">
+      <div class="abs" id="dv-text2" style="left:150px;top:86px">
+        <div class="h" style="font-size:92px"><span class="line"><span>See what breaks.</span></span><span class="line gray"><span>And how to fix it.</span></span></div>
+      </div>
+      <div class="abs body" id="dv-body2" style="left:1120px;top:112px;width:650px;font-size:28px">Layout checks on every device — then an AI design review of the screenshots.</div>
+      <img class="abs" id="dv-win" src="assets/dv-12-issues.png" alt="" style="left:370px;top:252px;width:1180px;transform-origin:50% 0" />
+    </div>
+  </section>
+
+  <!-- 16 · SEO -->
+  <section class="scene dk" id="seo">
+    <div class="abs" id="so-text" style="left:150px;top:96px">
+      <div class="h" style="font-size:92px"><span class="line"><span>Search-ready.</span></span><span class="line gray"><span>Checked and explained.</span></span></div>
+    </div>
+    <div class="abs dpanel" id="so-score" style="left:150px;top:400px;width:720px"><img src="assets/seo-hi-score.png" alt="" /></div>
+    <div class="abs dpanel" id="so-serp" style="left:150px;top:752px;width:720px;height:232px"><img src="assets/seo-hi-previews.png" alt="" /></div>
+    <div class="abs dpanel" id="so-ai" style="left:960px;top:320px;width:810px;height:690px"><img src="assets/seo-hi-ai.png" alt="" /></div>
+  </section>
+
+  <!-- 17 · Any model -->
+  <section class="scene" id="models">
+    <div class="abs" id="m-text" style="left:150px;top:380px">
+      <div class="h" style="font-size:120px"><span class="line"><span>Your AI.</span></span><span class="line gray"><span>Any model.</span></span></div>
+      <div class="body" id="m-body" style="margin-top:36px;width:640px">In the cloud, or running on your own machine. Your API keys stay on your device.</div>
+    </div>
+    <div class="wheel" id="m-wheel"></div>
+  </section>
+
+  <!-- 18 · Every computer -->
+  <section class="scene" id="everyone">
+    <div class="abs h" id="e-title" style="left:150px;top:190px;font-size:104px">
+      <span class="line"><span>Made for every computer.</span></span>
+      <span class="line gray"><span>And every website.</span></span>
+    </div>
+    <div class="abs" id="e-cols" style="left:150px;top:560px;width:1620px;height:400px">
+      <div class="col" style="left:0"><div class="rule"></div><div class="k">Sleeping tabs</div><div class="d">Tabs you aren't using rest, so the ones you are stay fast.</div></div>
+      <div class="col" style="left:575px"><div class="rule"></div><div class="k">Efficiency mode</div><div class="d">Turns itself on for lighter hardware. Fewer processes, less memory.</div></div>
+      <div class="col" style="left:1150px"><div class="rule"></div><div class="k">Compatibility mode</div><div class="d">Older sites, older extensions and long-gone browser features — working again.</div></div>
+    </div>
+  </section>
+
+  <!-- 19 · Light / dark -->
+  <section class="scene" id="theme">
+    <div class="abs" id="t-frame" style="left:256px;top:36px;width:1408px;height:976px;transform-origin:50% 0">
+      <img class="abs shot" id="t-light" src="assets/01-home.png" style="left:0;top:0;width:1408px" alt="" />
+      <img class="abs shot" id="t-dark" src="assets/11-home-dark.png" style="left:0;top:0;width:1408px" alt="" />
+    </div>
+    <div class="abs h" id="t-title" style="left:0;width:1920px;top:930px;text-align:center;font-size:72px">
+      <span class="line"><span id="t-word">Light. <span class="gray" id="t-or">Or dark.</span></span></span>
+    </div>
+  </section>
+
+  <!-- 20 · Outro -->
+  <section class="scene" id="outro" style="color:#f5f5f7">
+    <img class="abs" id="o-logo" src="assets/logo.svg" style="left:900px;top:286px;width:120px;height:120px" alt="" />
+    <div class="abs h" id="o-name" style="left:0;width:1920px;top:442px;text-align:center;font-size:132px"><span class="line"><span>Cove</span></span></div>
+    <div class="abs" id="o-os" style="left:0;width:1920px;top:650px;text-align:center;font-family:Inter;font-size:30px;font-weight:500;color:#a1a1a6;letter-spacing:-0.01em">Windows · macOS · Linux</div>
+    <div class="abs" id="o-url" style="left:0;width:1920px;top:720px;text-align:center;font-family:Inter;font-size:30px;font-weight:600;color:#f5f5f7;letter-spacing:-0.01em">getconvertor.com</div>
+  </section>
+
+  <div id="fade"></div>
+</div>
+
+<script src="timeline.js"></script>
+<script>
+  let TL = null, BAR = 2.5;
+  const S = {};
+
+  // ----------------------------------------------------------- easing
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const E = {
+    lin: (x) => x,
+    out: (x) => 1 - (1 - x) ** 3,
+    out4: (x) => 1 - (1 - x) ** 4,
+    expo: (x) => (x >= 1 ? 1 : 1 - 2 ** (-10 * x)),
+    inOut: (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2),
+    inOutQ: (x) => (x < 0.5 ? 8 * x ** 4 : 1 - (-2 * x + 2) ** 4 / 2),
+    in: (x) => x ** 3,
+  };
+  const P = (t, a, b, e = E.out4) => e(clamp((t - a) / (b - a)));
+  const $ = (id) => document.getElementById(id);
+  function pose(el, { x = 0, y = 0, s = 1, o = 1, blur = 0 } = {}) {
+    el.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${s})`;
+    el.style.opacity = o;
+    el.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : '';
+  }
+  function lines(el, t, start, { step = 0.12, dur = 0.95, out = null, outDur = 0.5 } = {}) {
+    el.querySelectorAll('.line > span').forEach((span, i) => {
+      const k = P(t, start + i * step, start + i * step + dur, E.expo);
+      const ko = out == null ? 0 : P(t, out + i * 0.06, out + i * 0.06 + outDur, E.in);
+      span.style.transform = `translate3d(0, ${lerp(110, 0, k) - ko * 115}%, 0)`;
+      span.style.opacity = clamp(k * 4) * (1 - ko);
+    });
+  }
+  const fadeIn = (el, t, a, d = 0.9, rise = 24) => { const k = P(t, a, a + d, E.out4); pose(el, { y: lerp(rise, 0, k), o: k }); return k; };
+
+  // ------------------------------------------------- code + tree content
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  function highlight(src) {
+    // Small JS highlighter: comments, strings, keywords, numbers, calls.
+    const out = [];
+    const re = /(\/\/.*$)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|\b(import|from|const|async|await|return|new)\b|\b(\d+(?:\.\d+)?)\b|\b([A-Za-z_$][\w$]*)(?=\s*\()|([^]+?)/gm;
+    let m;
+    while ((m = re.exec(src))) {
+      if (m[1]) out.push(`<span class="tk-c">${esc(m[1])}</span>`);
+      else if (m[2]) out.push(`<span class="tk-s">${esc(m[2])}</span>`);
+      else if (m[3]) out.push(`<span class="tk-k">${m[3]}</span>`);
+      else if (m[4]) out.push(`<span class="tk-n">${m[4]}</span>`);
+      else if (m[5]) out.push(`<span class="tk-f">${esc(m[5])}</span>`);
+      else out.push(esc(m[6]));
+    }
+    return out.join('');
+  }
+  // Real generated code (money.test.js, from Test Lab).
+  const UNIT_CODE = `describe('applyDiscount', () => {
+  it('applies a percentage discount', () => {
+    expect(applyDiscount(80, 25)).toBe(60);
+  });
+  it('keeps the amount for a 0% discount', () => {
+    expect(applyDiscount(42.5, 0)).toBe(42.5);
+  });
+  it('returns 0 for a 100% discount', () => {
+    expect(applyDiscount(42.5, 100)).toBe(0);
+  });
+  // Possible bug: the result should be in whole cents, but 19.99 at 15% gives 16.9915.
+  it('rounds the result to whole cents', () => {
+    expect(applyDiscount(19.99, 15)).toBe(16.99);
+  });
+  // Possible bug: a discount above 100% makes the price negative.
+  it('never returns a negative price', () => {
+    expect(applyDiscount(50, 150)).toBeGreaterThanOrEqual(0);
+  });
+});`;
+  // Real exported Playwright code (regression.spec.js), the file header and one test.
+  const SPEC_CODE = `import { test, expect } from '@playwright/test';
+
+const BASE_URL = process.env.BASE_URL || "http://127.0.0.1:3000";
+
+test.describe("Regression — 127.0.0.1:3000", () => {
+  // Submitting an empty order shows a validation message and creates nothing.
+  test("Require a customer name for new orders", async ({ page }) => {
+    await page.goto(BASE_URL + "/");
+    await page.locator("#new-order").first().click();
+    await page.locator("#create").first().click();
+    await expect(page.getByText("Customer name is required").first()).toBeVisible();
+    await expect(page.getByText("Order created")).toHaveCount(0);
+  });`;
+  const TREE = [
+    [0, 'f', 'tests/cove', ''], [1, '', 'regression.spec.js', 'pw'], [1, 'f', 'unit', ''],
+    [2, '', 'money.test.js', 'vt'], [2, '', 'text.test.js', 'vt'], [2, '', 'validate.test.js', 'vt'],
+    [1, '', 'cove-suite.json', ''], [1, '', 'README.md', ''],
+  ];
+
+  // Devices row: real per-device screenshots from the Devices view (fixed page).
+  const DEVICES = [
+    { id: 'iphone', name: 'iPhone 16', sub: 'iOS', w: 393, h: 852, kind: 'phone', src: 'assets/dv-fixed-iphone.jpg', cssW: 393 },
+    { id: 'android', name: 'Pixel 9', sub: 'Android', w: 412, h: 923, kind: 'phone', src: 'assets/dv-fixed-android.jpg', cssW: 412 },
+    { id: 'ipad', name: 'iPad Air', sub: 'iPadOS', w: 820, h: 1180, kind: 'tablet', src: 'assets/dv-fixed-ipad.jpg', cssW: 820 },
+    { id: 'desktop', name: 'Desktop 1080p', sub: 'Windows', w: 1920, h: 1080, kind: 'desktop', src: 'assets/dv-fixed-desktop.jpg', cssW: 1905 },
+  ];
+  const DEV_H = 456; // common screen height on stage
+
+  // ------------------------------------------------------------ build
+  const MODELS = ['Claude', 'OpenAI', 'Gemini', 'Ollama', 'LM Studio', 'Mistral', 'Groq', 'OpenRouter', 'DeepSeek', 'Your own server'];
+  function init(timeline) {
+    TL = timeline;
+    BAR = (60 / TL.bpm) * TL.beatsPerBar;
+    for (const s of TL.scenes) S[s.id] = { a: s.bar * BAR, b: (s.bar + s.bars) * BAR };
+    S.heroAll = { a: S.hero.a, b: S.apps.b };
+    const wheel = $('m-wheel');
+    MODELS.forEach((m) => { const d = document.createElement('div'); d.textContent = m; wheel.append(d); });
+    $('tg-pre').innerHTML = UNIT_CODE.split('\n').map((l) => `<span class="ln">${/Possible bug/.test(l) ? '<span class="hl"></span>' : ''}<span style="position:relative">${highlight(l) || ' '}</span></span>`).join('');
+    $('te-pre').innerHTML = SPEC_CODE.split('\n').map((l) => `<span class="ln"><span style="position:relative">${highlight(l) || ' '}</span></span>`).join('');
+    $('te-tree').innerHTML = TREE.map(([d, f, name, tag]) => `<div class="r" style="padding-left:${d * 30}px"><span class="ic ${f}"></span>${name}${tag ? `<span class="tag ${tag}">${tag === 'pw' ? 'Playwright' : 'Vitest'}</span>` : ''}</div>`).join('');
+    // Device frames, laid out in one row.
+    const row = $('dv-row');
+    const bez = { phone: 9, tablet: 12, desktop: 12 };
+    const widths = DEVICES.map((d) => Math.round((d.w / d.h) * DEV_H) + bez[d.kind] * 2);
+    const gap = 46;
+    let x = Math.round((1920 - widths.reduce((a, b) => a + b, 0) - gap * (DEVICES.length - 1)) / 2);
+    DEVICES.forEach((d, i) => {
+      const b = bez[d.kind];
+      const sw = widths[i] - b * 2;
+      const top = 1000 - DEV_H - b * 2 - (d.kind === 'desktop' ? 60 : 0);
+      const radius = d.kind === 'phone' ? 34 : d.kind === 'tablet' ? 22 : 10;
+      const el = document.createElement('div');
+      el.className = 'frame';
+      el.id = `dv-${d.id}`;
+      el.style.cssText = `left:${x}px;top:${top}px;width:${widths[i]}px;height:${DEV_H + b * 2}px;border-radius:${radius}px`;
+      el.innerHTML = `<div class="scr" style="left:${b}px;top:${b}px;width:${sw}px;height:${DEV_H}px;border-radius:${Math.max(3, radius - b)}px"><img src="${d.src}" style="width:${sw * (d.cssW / d.w)}px" alt=""></div>`
+        + (d.kind === 'desktop' ? `<div style="position:absolute;left:50%;top:${DEV_H + b * 2}px;width:150px;height:60px;transform:translateX(-50%);background:linear-gradient(#3a3b41,#1c1d21);clip-path:polygon(28% 0,72% 0,100% 100%,0 100%)"></div>` : '')
+        + (d.kind === 'phone' ? '<div style="position:absolute;top:18px;left:50%;width:64px;height:18px;transform:translateX(-50%);border-radius:99px;background:#050506"></div>' : '');
+      row.append(el);
+      const label = document.createElement('div');
+      label.className = 'devlabel';
+      label.id = `dvl-${d.id}`;
+      label.style.cssText = `left:${x - 60}px;width:${widths[i] + 120}px;top:${top - 44}px`;
+      label.innerHTML = `<b>${d.name}</b>${d.sub}`;
+      row.append(label);
+      d.x = x; d.sw = sw;
+      x += widths[i] + gap;
+    });
+    fit();
+    renderFrame(0);
+  }
+  function fit() { const k = Math.min(innerWidth / 1920, innerHeight / 1080); $('stage').style.transform = `scale(${k})`; }
+  addEventListener('resize', fit);
+
+  function vis(id, t, fin = 0.35, fout = 0.35) {
+    const { a, b } = S[id];
+    if (id === 'heroAll') id = 'hero';
+    const o = clamp(Math.min((t - a) / fin, (b - t) / fout));
+    const el = $(id);
+    el.style.opacity = o;
+    el.style.visibility = o > 0.001 ? 'visible' : 'hidden';
+    return o > 0.001;
+  }
+
+  // ----------------------------------------------------------- frame
+  function renderFrame(t) {
+    // 1 · Intro
+    if (vis('intro', t, 0.001, 0.4)) {
+      const a = S.intro.a;
+      const k = P(t, a + 0.35, a + 1.7, E.expo);
+      pose($('i-logo'), { y: lerp(26, 0, k), s: lerp(0.86, 1, k), o: P(t, a + 0.35, a + 1.0), blur: lerp(10, 0, k) });
+      lines($('i-name'), t, a + 1.05, { dur: 1.1 });
+      fadeIn($('i-from'), t, a + 2.15, 1.0, 14);
+      $('intro').style.transform = `scale(${1 + P(t, S.intro.b - 0.7, S.intro.b, E.in) * 0.04})`;
+    }
+
+    // 2–3 · Hero & apps
+    if (vis('heroAll', t, 0.4, 0.45)) {
+      const a = S.hero.a, appsA = S.apps.a;
+      lines($('h-title'), t, a + 0.15, { out: appsA - 0.35, outDur: 0.45 });
+      const rise = P(t, a + 0.45, a + 2.3, E.expo);
+      const push = P(t, a + 2.3, appsA, E.lin);
+      const baseS = 0.92 + 0.02 * push;
+      const z = P(t, appsA - 0.15, appsA + 1.5, E.inOutQ);
+      const drift = P(t, appsA + 1.5, S.apps.b, E.lin);
+      const zoom = lerp(1, 1.62 + 0.03 * drift, z);
+      const x0 = (1920 - 1408 * baseS) / 2;
+      const cx = x0 + 704 * baseS, cy = 270 + 601 * baseS;
+      const win = $('h-win');
+      win.style.transformOrigin = '0 0';
+      win.style.transform = `translate3d(${x0}px, ${lerp(240, 0, rise)}px, 0) scale(${baseS})`;
+      win.style.opacity = clamp(rise * 1.4);
+      const camX = lerp(0, 960 - cx * zoom, z), camY = lerp(0, 500 - cy * zoom, z);
+      $('h-cam').style.transform = z > 0 ? `translate3d(${camX}px, ${camY}px, 0) scale(${zoom})` : 'none';
+      $('a-veil').style.opacity = P(t, appsA + 0.4, appsA + 1.3, E.inOut);
+      lines($('a-title'), t, appsA + 0.9, { step: 0.16 });
+    }
+
+    // 4 · Built for developers
+    if (vis('devtitle', t, 0.45, 0.25)) {
+      const a = S.devtitle.a;
+      lines($('d-title'), t, a + 0.25, { step: 0.22, dur: 1.2, out: S.devtitle.b - 0.75, outDur: 0.55 });
+      $('d-title').style.transform = `scale(${lerp(1.0, 1.035, P(t, a, S.devtitle.b, E.lin))})`;
+      $('d-title').style.transformOrigin = '50% 50%';
+    }
+
+    // 5 · Network
+    if (vis('network', t, 0.05, 0.4)) {
+      const a = S.network.a;
+      const land = P(t, a, a + 1.1, E.expo), dim = P(t, a + 1.2, a + 2.1, E.inOut);
+      pose($('n-win'), { s: lerp(1.06, 1, land) * lerp(1, 0.9, dim), o: lerp(1, 0.07, dim), blur: dim * 6, x: lerp(0, 300, dim) });
+      lines($('n-text'), t, a + 1.5, { step: 0.14 });
+      fadeIn($('n-body'), t, a + 2.15, 1.0, 16);
+      const pk = P(t, a + 1.35, a + 2.6, E.expo);
+      pose($('n-panel'), { y: lerp(110, 0, pk) - P(t, a + 2.6, S.network.b, E.lin) * 18, o: clamp(pk * 1.6), s: lerp(0.96, 1, pk) });
+    }
+
+    // 6 · AI
+    if (vis('ai', t, 0.4, 0.4)) {
+      const a = S.ai.a;
+      lines($('ai-text'), t, a + 0.25, { step: 0.16 });
+      fadeIn($('ai-body'), t, a + 1.0, 1.0, 16);
+      const k = P(t, a + 0.1, a + 1.6, E.expo), reveal = P(t, a + 0.6, a + 2.6, E.out);
+      const panel = $('ai-panel');
+      pose(panel, { y: lerp(90, 0, k) - P(t, a + 1.6, S.ai.b, E.lin) * 14, o: clamp(k * 1.6), s: lerp(0.97, 1, k) });
+      panel.style.clipPath = `inset(0 0 ${lerp(62, 0, reveal)}% 0 round 26px)`;
+    }
+
+    // 7 · Inspect & compare
+    if (vis('inspect', t, 0.4, 0.4)) {
+      const a = S.inspect.a;
+      lines($('x-title'), t, a + 0.15);
+      const l = P(t, a + 0.35, a + 1.8, E.expo), r = P(t, a + 0.6, a + 2.05, E.expo), drift = P(t, a + 1.8, S.inspect.b, E.lin);
+      pose($('x-left'), { y: lerp(120, 0, l) - drift * 10, o: clamp(l * 1.5) });
+      pose($('x-right'), { y: lerp(120, 0, r) - drift * 10, o: clamp(r * 1.5) });
+    }
+
+    // The night stage for the web-app chapter (Test Lab → SEO).
+    $('bgnight').style.opacity = Math.min(P(t, S.tltitle.a - 0.45, S.tltitle.a + 0.15, E.inOut), 1 - P(t, S.models.a - 0.35, S.models.a + 0.25, E.inOut));
+
+    // 8 · Test Lab title
+    if (vis('tltitle', t, 0.4, 0.35)) {
+      const a = S.tltitle.a, b = S.tltitle.b;
+      const g = P(t, a + 0.1, a + 2.2, E.out);
+      pose($('tt-glow'), { s: lerp(0.7, 1.08, g) + P(t, a + 2.2, b, E.lin) * 0.06, o: g * 0.85 });
+      fadeIn($('tt-pill'), t, a + 0.3, 0.9, 14);
+      lines($('tt-title'), t, a + 0.55, { dur: 1.2 });
+      fadeIn($('tt-sub'), t, a + 1.45, 1.0, 16);
+      $('tltitle').style.transform = `scale(${1 + P(t, a, b, E.lin) * 0.025})`;
+    }
+
+    // 9 · Dev mode + recording
+    if (vis('tlrecord', t, 0.05, 0.35)) {
+      const a = S.tlrecord.a;
+      const land = P(t, a, a + 1.1, E.expo), dim = P(t, a + 1.25, a + 2.1, E.inOut);
+      pose($('tr-win'), { s: lerp(1.05, 0.96, land) * lerp(1, 0.9, dim), o: lerp(1, 0.08, dim), blur: dim * 6, x: lerp(0, -260, dim) });
+      lines($('tr-text'), t, a + 1.5, { step: 0.14 });
+      fadeIn($('tr-body'), t, a + 2.15, 1.0, 16);
+      const om = P(t, a + 1.3, a + 2.3, E.expo);
+      pose($('tr-omni'), { y: lerp(-40, 0, om), o: clamp(om * 1.5) });
+      const pk = P(t, a + 1.45, a + 2.5, E.expo);
+      pose($('tr-panel'), { y: lerp(90, 0, pk) - P(t, a + 2.5, S.tlrecord.b, E.lin) * 12, o: clamp(pk * 1.6) });
+      // Rows of the recording appear one by one, like steps being captured.
+      const s = 660 / 922; // display px per image px
+      const steps = clamp(Math.floor((t - (a + 1.55)) / 0.26), 0, 10);
+      const shown = 230 + steps * 52;
+      $('tr-panel').style.clipPath = `inset(0 0 ${Math.max(0, (774 - shown) * s)}px 0 round 20px)`;
+    }
+
+    // 10 · AI writes the tests
+    if (vis('tlgen', t, 0.4, 0.35)) {
+      const a = S.tlgen.a;
+      lines($('tg-text'), t, a + 0.2, { step: 0.14 });
+      fadeIn($('tg-body'), t, a + 0.75, 1.0, 16);
+      const sk = P(t, a + 0.45, a + 1.4, E.expo);
+      pose($('tg-suite'), { y: lerp(80, 0, sk), o: clamp(sk * 1.6) });
+      // suite rows stream in
+      const rowsAt = [112, 174, 236, 298, 360, 422, 484, 546, 600, 662, 724, 786, 882];
+      const n = clamp(Math.floor((t - (a + 0.9)) / 0.15), 0, rowsAt.length - 1);
+      $('tg-suite').style.clipPath = `inset(0 0 ${(882 - rowsAt[n]) * (600 / 892)}px 0 round 20px)`;
+      const ck = P(t, a + 0.7, a + 1.7, E.expo);
+      pose($('tg-code'), { y: lerp(80, 0, ck), o: clamp(ck * 1.6) });
+      const lns = $('tg-pre').children;
+      [...lns].forEach((ln, i) => {
+        const k = P(t, a + 1.0 + i * 0.075, a + 1.3 + i * 0.075, E.out);
+        ln.style.opacity = k; ln.style.transform = `translate3d(${lerp(14, 0, k)}px,0,0)`;
+        const hl = ln.querySelector('.hl');
+        if (hl) { const hk = P(t, a + (i < 12 ? 2.75 : 3.15), a + (i < 12 ? 3.25 : 3.65), E.expo); hl.style.transform = `scaleX(${hk})`; hl.style.opacity = hk; }
+      });
+    }
+
+    // 11 · Run
+    if (vis('tlrun', t, 0.4, 0.35)) {
+      const a = S.tlrun.a;
+      lines($('tu-title'), t, a + 0.15);
+      const pk = P(t, a + 0.35, a + 1.3, E.expo);
+      const swap = P(t, a + 2.15, a + 2.55, E.inOut);
+      pose($('tu-prog'), { y: lerp(80, 0, pk), o: clamp(pk * 1.6) * (1 - swap) });
+      pose($('tu-res'), { y: lerp(80, 0, pk), o: clamp(pk * 1.6) * swap });
+      const ck = P(t, a + 0.5, a + 1.4, E.expo);
+      pose($('tu-count'), { y: lerp(40, 0, ck), o: ck });
+      $('tu-num').textContent = (15.6 * P(t, a + 0.6, a + 2.3, E.out)).toFixed(1);
+      const lk = P(t, a + 2.5, a + 3.4, E.expo);
+      pose($('tu-latest'), { y: lerp(70, 0, lk), o: clamp(lk * 1.6) });
+    }
+
+    // 12 · Report: the real report page, scrolling inside the window.
+    if (vis('tlreport', t, 0.4, 0.35)) {
+      const a = S.tlreport.a;
+      lines($('tp-title'), t, a + 0.15);
+      const wk = P(t, a + 0.3, a + 1.4, E.expo);
+      pose($('tp-win'), { y: lerp(120, 0, wk), o: clamp(wk * 1.5), s: lerp(0.96, 1, wk) });
+      const sc = 480 * P(t, a + 1.5, a + 4.2, E.inOutQ);
+      $('tp-scroll').style.transform = `translate3d(0, ${-sc * 0.8}px, 0)`;
+    }
+
+    // 13 · Visual diff
+    if (vis('tlvisual', t, 0.4, 0.35)) {
+      const a = S.tlvisual.a;
+      lines($('tv-text'), t, a + 0.2, { step: 0.14 });
+      fadeIn($('tv-body'), t, a + 0.8, 1.0, 16);
+      const ka = P(t, a + 0.4, a + 1.4, E.expo), kb = P(t, a + 0.6, a + 1.6, E.expo);
+      pose($('tv-a'), { y: lerp(80, 0, ka), o: clamp(ka * 1.6) });
+      pose($('tv-b'), { y: lerp(80, 0, kb), o: clamp(kb * 1.6) });
+      const d = P(t, a + 2.1, a + 2.6, E.inOut);
+      $('tv-diff').style.opacity = d;
+      $('tv-lab1').style.opacity = 1 - d; $('tv-lab2').style.opacity = d;
+      const r = P(t, a + 2.5, a + 3.0, E.expo);
+      $('tv-ring').style.opacity = r * (0.75 + 0.25 * Math.sin((t - a) * 9));
+      $('tv-ring').style.transform = `scale(${lerp(1.25, 1, r)})`;
+      fadeIn($('tv-pill'), t, a + 3.0, 0.8, 16);
+    }
+
+    // 14 · Export
+    if (vis('tlexport', t, 0.4, 0.35)) {
+      const a = S.tlexport.a;
+      lines($('te-text'), t, a + 0.2, { step: 0.14 });
+      fadeIn($('te-body'), t, a + 0.8, 1.0, 16);
+      const tk = P(t, a + 0.45, a + 1.4, E.expo);
+      pose($('te-tree'), { y: lerp(80, 0, tk), o: clamp(tk * 1.6) });
+      [...$('te-tree').children].forEach((r, i) => { const k = P(t, a + 0.8 + i * 0.12, a + 1.2 + i * 0.12, E.out); r.style.opacity = k; r.style.transform = `translate3d(${lerp(-16, 0, k)}px,0,0)`; });
+      const ck = P(t, a + 0.7, a + 1.7, E.expo);
+      pose($('te-code'), { y: lerp(80, 0, ck), o: clamp(ck * 1.6) });
+      [...$('te-pre').children].forEach((ln, i) => { const k = P(t, a + 1.1 + i * 0.1, a + 1.4 + i * 0.1, E.out); ln.style.opacity = k; ln.style.transform = `translate3d(${lerp(14, 0, k)}px,0,0)`; });
+    }
+
+    // 15 · Devices: a row of real device renders scrolling together, then the real UI.
+    if (vis('devices', t, 0.4, 0.35)) {
+      const a = S.devices.a, b = S.devices.b, mid = a + 4.0;
+      lines($('dv-text'), t, a + 0.2, { step: 0.14, out: mid - 0.55, outDur: 0.45 });
+      const bo = P(t, mid - 0.6, mid - 0.2, E.in);
+      pose($('dv-body'), { y: lerp(16, 0, P(t, a + 0.8, a + 1.8)), o: P(t, a + 0.8, a + 1.8) * (1 - bo) });
+      const scroll = P(t, a + 1.5, mid - 0.4, E.inOutQ);
+      DEVICES.forEach((d, i) => {
+        const k = P(t, a + 0.35 + i * 0.12, a + 1.45 + i * 0.12, E.expo);
+        const out = P(t, mid - 0.5 + i * 0.05, mid + 0.1 + i * 0.05, E.in);
+        const el = $(`dv-${d.id}`), lab = $(`dvl-${d.id}`);
+        pose(el, { y: lerp(140, 0, k) + out * 60, o: clamp(k * 1.6) * (1 - out) });
+        pose(lab, { y: lerp(40, 0, k), o: clamp(k * 1.6) * (1 - out) });
+        // synced scroll: same position within each page (hero → features)
+        const img = el.querySelector('img');
+        const pageH = img.naturalHeight * ((d.sw * (d.cssW / d.w)) / img.naturalWidth);
+        img.style.transform = `translate3d(0, ${-(pageH - DEV_H) * 0.33 * scroll}px, 0)`;
+      });
+      const ui = P(t, mid - 0.1, mid + 0.5, E.inOut);
+      $('dv-ui').style.opacity = ui;
+      lines($('dv-text2'), t, mid + 0.05, { step: 0.14 });
+      fadeIn($('dv-body2'), t, mid + 0.6, 1.0, 16);
+      const wk = P(t, mid, mid + 1.2, E.expo);
+      pose($('dv-win'), { y: lerp(100, 0, wk) - P(t, mid + 1.2, b, E.lin) * 16, o: wk, s: lerp(0.95, 1, wk) });
+    }
+
+    // 16 · SEO
+    if (vis('seo', t, 0.4, 0.35)) {
+      const a = S.seo.a;
+      lines($('so-text'), t, a + 0.2, { step: 0.14 });
+      const k1 = P(t, a + 0.45, a + 1.4, E.expo), k2 = P(t, a + 0.7, a + 1.7, E.expo), k3 = P(t, a + 0.9, a + 1.9, E.expo);
+      pose($('so-score'), { y: lerp(80, 0, k1), o: clamp(k1 * 1.6) });
+      pose($('so-serp'), { y: lerp(80, 0, k2), o: clamp(k2 * 1.6) });
+      pose($('so-ai'), { y: lerp(80, 0, k3) - P(t, a + 1.9, S.seo.b, E.lin) * 10, o: clamp(k3 * 1.6) });
+      const rv = P(t, a + 1.2, a + 3.8, E.out);
+      $('so-ai').style.clipPath = `inset(0 0 ${lerp(85, 0, rv)}% 0 round 20px)`;
+    }
+
+    // 17 · Any model
+    if (vis('models', t, 0.4, 0.4)) {
+      const a = S.models.a;
+      lines($('m-text'), t, a + 0.2, { step: 0.16 });
+      fadeIn($('m-body'), t, a + 0.95, 1.0, 16);
+      const items = $('m-wheel').children;
+      const pitch = 132, centre = 540 - 56;
+      const steps = (t - a - 0.4) / 0.42;
+      const whole = Math.floor(steps), frac = steps - whole;
+      const pos = clamp(whole + E.inOutQ(clamp(frac * 1.6)), -1, MODELS.length - 1);
+      [...items].forEach((el, i) => {
+        const d = i - pos;
+        el.style.top = `${centre + d * pitch}px`;
+        const near = clamp(1 - Math.abs(d));
+        el.style.color = near > 0.5 ? 'var(--ink)' : 'var(--soft)';
+        el.style.opacity = clamp(1 - Math.abs(d) * 0.32) * P(t, a + 0.3, a + 0.9);
+        el.style.transform = `scale(${lerp(0.78, 1, near)})`;
+        el.style.transformOrigin = '0 50%';
+      });
+    }
+
+    // 18 · Every computer
+    if (vis('everyone', t, 0.4, 0.4)) {
+      const a = S.everyone.a;
+      lines($('e-title'), t, a + 0.15, { step: 0.18 });
+      [...$('e-cols').children].forEach((col, i) => {
+        const st = a + 0.9 + i * 0.32;
+        col.querySelector('.rule').style.transform = `scaleX(${P(t, st, st + 0.9, E.expo)})`;
+        fadeIn(col.querySelector('.k'), t, st + 0.15, 0.8, 18);
+        fadeIn(col.querySelector('.d'), t, st + 0.35, 0.9, 14);
+      });
+    }
+
+    // 19 · Light / dark
+    if (vis('theme', t, 0.4, 0.25)) {
+      const a = S.theme.a;
+      const enter = P(t, a, a + 1.3, E.expo);
+      pose($('t-frame'), { y: lerp(80, 0, enter), o: clamp(enter * 1.5), s: lerp(0.84, 0.86, enter) * lerp(1, 0.96, P(t, a + 1.3, S.theme.b, E.lin)) });
+      const w = P(t, a + 1.5, a + 3.0, E.inOutQ);
+      $('t-dark').style.clipPath = `inset(0 ${lerp(100, 0, w)}% 0 0)`;
+      lines($('t-title'), t, a + 0.45, { out: a + 3.55, outDur: 0.5 });
+      $('t-or').style.opacity = lerp(0.35, 1, P(t, a + 2.0, a + 2.7));
+    }
+    $('bgdark').style.opacity = P(t, S.theme.a + 3.5, S.theme.a + 4.6, E.inOut);
+
+    // 20 · Outro
+    if (vis('outro', t, 0.3, 0.001)) {
+      const a = S.outro.a;
+      const k = P(t, a + 0.35, a + 1.6, E.expo);
+      pose($('o-logo'), { y: lerp(24, 0, k), s: lerp(0.86, 1, k), o: P(t, a + 0.35, a + 1.0), blur: lerp(10, 0, k) });
+      lines($('o-name'), t, a + 0.95, { dur: 1.1 });
+      fadeIn($('o-os'), t, a + 2.0, 1.0, 12);
+      fadeIn($('o-url'), t, a + 2.5, 1.0, 12);
+    }
+
+    $('fade').style.opacity = Math.max(1 - P(t, 0, 0.6, E.lin), P(t, TL.duration - 1.1, TL.duration - 0.15, E.inOut));
+  }
+
+  window.VIDEO = { init, renderFrame, get FPS() { return TL.fps; }, get DURATION() { return TL.duration; } };
+
+  if (!location.search.includes('render')) {
+    const tl = window.TIMELINE;
+    addEventListener('load', () => {
+      init(tl);
+      const audio = new Audio('soundtrack.wav');
+      let t0 = null;
+      const loop = (now) => { if (t0 == null) t0 = now; renderFrame(((now - t0) / 1000) % tl.duration); requestAnimationFrame(loop); };
+      document.addEventListener('click', () => { audio.currentTime = 0; t0 = null; audio.play(); });
+      requestAnimationFrame(loop);
+    });
+  }
+</script>
+</body>
+</html>

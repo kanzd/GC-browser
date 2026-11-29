@@ -2,3 +2,9 @@ node_modules/
 dist/
 *.log
 video/stills/
+video/keynote/stills/
+video/keynote/soundtrack-raw.wav
+video/keynote2/stills/
+video/keynote2/soundtrack-raw.wav
+video/ad/stills/
+video/ad/soundtrack-raw.wav

@@ -114,7 +114,7 @@ class AppWin {
     const items = [];
     if (p.linkURL) {
       items.push(
-        { label: 'Open Link in Convertium', click: () => deps.openInBrowser(p.linkURL) },
+        { label: 'Open Link in Cove', click: () => deps.openInBrowser(p.linkURL) },
         { label: 'Copy Link Address', click: () => clipboard.writeText(p.linkURL) },
         { type: 'separator' },
       );
@@ -130,7 +130,7 @@ class AppWin {
     items.push(
       { label: 'Back', enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() },
       { label: 'Reload', click: () => wc.reload() },
-      { label: 'Open in Convertium', click: () => deps.openInBrowser(wc.getURL()) },
+      { label: 'Open in Cove', click: () => deps.openInBrowser(wc.getURL()) },
       { type: 'separator' },
       { label: 'Inspect', click: () => wc.inspectElement(p.x, p.y) },
     );

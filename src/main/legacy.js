@@ -5,7 +5,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const { app, BrowserWindow, ipcMain } = require('electron');
 
-// Convertium's own pages (browser UI, dialogs, Developer Hub) never get legacy shims.
+// Cove's own pages (browser UI, dialogs, Developer Hub) never get legacy shims.
 const APP_FILES = pathToFileURL(path.join(__dirname, '..')).href;
 
 const PRELOAD = path.join(__dirname, 'legacy-preload.js');
@@ -153,7 +153,7 @@ module.exports = {
   // Register the legacy preload and header rules on a session (normal and private).
   attachSession(ses) {
     sessions.add(ses);
-    ses.registerPreloadScript({ id: 'convertium-legacy', type: 'frame', filePath: PRELOAD });
+    ses.registerPreloadScript({ id: 'cove-legacy', type: 'frame', filePath: PRELOAD });
     applyHeaderRules(ses);
   },
   profileFor,

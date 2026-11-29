@@ -1,8 +1,10 @@
-# Convertium
+# Cove
 
 A fast, private, Chromium-based desktop browser by **GetConvertor**, for Windows, macOS and Linux.
 
-Convertium is built on [castLabs Electron for Content Security](https://github.com/castlabs/electron-releases). That's the Chromium engine (Chromium 156 in Electron 45.2) with Google's Widevine DRM module, so protected streaming works.
+> **Renamed from Convertium.** On first start, Cove moves an existing Convertium profile (settings, history, bookmarks, extensions, Test Lab projects) to its new location, and old `convertium://` addresses, `CONVERTIUM_*` environment variables and the `--convertium-app` flag keep working.
+
+Cove is built on [castLabs Electron for Content Security](https://github.com/castlabs/electron-releases). That's the Chromium engine (Chromium 156 in Electron 45.2) with Google's Widevine DRM module, so protected streaming works.
 
 ## Features
 
@@ -32,6 +34,29 @@ Convertium is built on [castLabs Electron for Content Security](https://github.c
 - **Screenshot comparison:** capture two environments (for example production and staging or localhost) at desktop, laptop, tablet or mobile size, full page. View them side by side, with a slider, as a pixel diff with % changed, or as an overlay.
 - **Local workspace:** serves a folder on `127.0.0.1` with live reload. You can browse and edit files (Ctrl+S saves) and run `package.json` scripts with live output. Detected dev-server URLs get an "Open" button.
 
+**Test Lab: AI-written regression and unit tests** (Developer Hub → Tests)
+- **Dev mode, per site.** Turn it on in the Tests tab, or from the site menu (the icon left of the address). A **DEV** badge appears in the address bar. While Dev mode is on, Test Lab records what you do (clicks, typing, selects, checkboxes, Enter/Escape and page changes) with robust selectors. It also records how the app responded: headings, messages, network results and console errors. **New flow** separates user journeys and **Pause** stops recording.
+- **Generate.** Your AI model turns the recording into regression tests: one per flow, one for any server errors it saw, and a few exploratory variations. It also writes unit tests for the app's own JavaScript modules. You choose the files, and Test Lab suggests the likeliest ones. Tests that contradict what the code appears to intend are kept and marked `// Possible bug:`.
+- **Safe by design.** Regression tests are declarative steps (go to, click, fill, select, expect text, URL or response…). The model's output is checked against that fixed vocabulary and is never run as code in your browser. Unit tests run in a separate, signed-out session that, once the app page has loaded, can only reach the app's own origin. Password and similar fields are replaced with placeholders before anything is sent to the model. Their values stay on this device: encrypted with the OS keychain, or only in memory when no keychain is available.
+- **Run.** Regression tests drive a hidden browser window with real mouse and keyboard input. They run in a clean session by default, or in your signed-in session if you choose. Each test records failed requests and console errors, takes a screenshot, and compares it with the accepted baseline.
+- **Report.** Shows the pass rate and what broke or got fixed since the previous run. It includes an AI summary of likely causes, the failed requests and errors, step-by-step results with screenshots and visual diffs ("Accept as new baseline"), and the unit test results. **Download** saves it as a single HTML file you can share.
+- **Export.** Writes `tests/cove/` into your project: a Playwright spec for the regression tests and Vitest files for the unit tests, ready for CI.
+
+**Devices: every screen at once** (View → View on Devices, Ctrl+Shift+M, the site menu, or Developer Hub → Compare)
+- **Side by side.** Renders a page on iPhone, Android, iPad, Windows laptop, MacBook and 1080p desktop profiles at the same time. Each one emulates that device's screen size, pixel density, touch input and user agent. Rendering is always Chromium, so Safari-specific quirks aren't reproduced. Scroll one screen and the others follow. **Large** mode shows every device at full height.
+- **Layout checks on each device.** It flags content wider than the screen (and the elements causing it), tap targets under the WCAG 2.2 minimum, low-contrast text (WCAG AA), text under 12px, clipped text, fixed bars covering the screen, broken or oversized images, JavaScript errors, layout shift and slow main content. Problems are outlined on the screenshots. Hover an issue to find it on every device.
+- **AI design review.** Your model looks at screenshots of a phone, a tablet and a desktop, plus the measurements, and suggests fixes, improvements and design changes. Models without image input get the measurements only.
+
+**SEO analyser** (Developer Hub → SEO)
+- Scores the page in the current tab on content, crawling & indexing, social sharing, structured data, and speed & mobile. It uses both what the browser rendered and what the server sent. The checks cover:
+  - title, meta description, headings, alt text and link targets
+  - status codes and redirects, HTTPS, noindex and robots.txt rules, sitemap, canonical URL and language
+  - broken internal links (up to 25 checked) and content that only appears with JavaScript
+  - Open Graph and twitter:card tags, and JSON-LD validity
+  - server response time, LCP, CLS, page weight, compression and mixed content
+- Shows how the page looks as a search result and as a shared link card.
+- **✨ What should I fix first?** asks your AI model for prioritized fixes, a better title and meta description, and next steps.
+
 **AI: connect any model, cloud or local** (Settings → AI assistant)
 - **Cloud:** Anthropic Claude (official SDK, default `claude-opus-5-5`), OpenAI, Google Gemini, Groq, OpenRouter, Mistral and DeepSeek.
 - **Local:** Ollama, LM Studio, or any OpenAI-compatible server (vLLM, llama.cpp, LocalAI…).
@@ -50,13 +75,13 @@ npm start
 Optionally, launch a single GetConvertor tool in its own app window, without the browser around it. This is useful for desktop or Start-menu shortcuts:
 
 ```bash
-convertium --convertium-app=json-formatter      # ids are listed in src/main/apps.js
+cove-browser --cove-app=json-formatter      # ids are listed in src/main/apps.js
 ```
 
 Two optional environment variables help with development:
 
-- `CONVERTIUM_PROFILE=/some/dir` uses a separate profile folder.
-- `CONVERTIUM_DEBUG=1` forwards the browser UI's console output to the terminal.
+- `COVE_PROFILE=/some/dir` uses a separate profile folder.
+- `COVE_DEBUG=1` forwards the browser UI's console output to the terminal.
 
 ## Build installers
 
@@ -117,15 +142,35 @@ The hardened runtime, entitlements (`build/entitlements.mac.plist`) and notariza
 
 In CI, add the same values as repository secrets. Also add `EVS_ACCOUNT_NAME` and `EVS_PASSWD` for VMP signing.
 
-## Launch video
+## Videos
 
-`video/convertium-launch.mp4` is a 39-second 1080p launch video. It's rendered from `video/launch.html`, an animated storyboard that uses real screenshots from `video/assets/`.
+### TV spot: “Zero surprises.” (new)
 
-- Preview it live by opening `video/launch.html` in a browser.
-- Re-render it with `npm run video` (needs ffmpeg; takes a few minutes).
-- Render stills for review: `VIDEO_STILLS="3,8,14" npm run video` writes them to `video/stills/`.
+`video/ad/cove-tv-spot.mp4` is a 46-second, 1080p 60 fps commercial with fast, beat-cut editing. It uses bold color fields, big kinetic type, 3D device shots and an on-screen cursor that clicks through the product. The soundtrack is an original 120 BPM electronic track in F minor. Typing, glitches, clicks and passing-test ticks land on the picture's cues, and there's a beat of silence before the payoff.
 
-To change the wording or timing, edit the `SCENES` table and the scene markup in `launch.html`. After UI changes, replace the screenshots in `video/assets/`.
+- `video/ad/ad.html` is the storyboard, `video/ad/timeline.js` holds the cuts and sound cues, and `video/ad/compose.js` is the music and sound design.
+- `npm run video:ad-music` writes `soundtrack.wav` (-16 LUFS). `npm run video:ad` renders the MP4.
+
+### Keynote film 2: Test Lab, Devices and SEO (new)
+
+`video/keynote2/cove-keynote-2.mp4` is a 105-second keynote-style film. It covers the browser and the Developer Hub, then moves to a dark chapter for web-app developers: Test Lab (Dev mode, AI-written tests, runs, the report, visual diffs and CI export), Devices and the SEO analyser. It closes with AI models, low-end devices and themes. The soundtrack moves up a whole step for that chapter.
+
+- Same pipeline as the first film: `video/keynote2/keynote.html`, `timeline.js` and `compose.js`. `npm run video:music2` writes the soundtrack and `npm run video:keynote2` renders it (about 30 minutes).
+- **About the AI output on screen:** the Test Lab, Devices and SEO screenshots in both new films come from the real UI, running against a demo app. The AI-written text in them (tests, summaries, the design review, SEO advice) came from a scripted stand-in model, not a real one. Before publishing, you may want to re-capture those screens with your own model connected.
+
+### Keynote film (first version)
+
+`video/keynote/cove-keynote.mp4` is a 57-second, 1080p 60 fps product film in a bright keynote style, with an original soundtrack. It uses real screenshots of the current browser, including the Developer Hub on a demo dashboard, a streamed AI explanation, the React inspector and screenshot comparison.
+
+- **Picture:** `video/keynote/keynote.html` is the storyboard. Every frame is a pure function of time, so renders are exactly repeatable. Open it in a browser to preview it (click to play it with sound).
+- **Music:** `video/keynote/compose.js` synthesizes the soundtrack in code (FM keys and bells, saw pads, synthesized drums, delay and reverb), so there are no samples and no licensing questions. `npm run video:music` writes `soundtrack.wav`, normalized to -16 LUFS with a true peak of -1.5 dB.
+- **Timing:** `video/keynote/timeline.js` (96 BPM, scenes in bars) drives both, so every cut lands on a bar line. To retime, change the scene bars there, then re-run both commands.
+- **Render:** `npm run video:keynote` writes the MP4 (needs ffmpeg; about 15 minutes). `STILLS="3,12.5,27" npm run video:keynote` writes review stills to `video/keynote/stills/`.
+- **After UI changes,** replace the screenshots in `video/keynote/assets/`. The `hi-*.png` files are 2x captures of single Developer Hub panels.
+
+### Launch video (first version)
+
+`video/convertium-launch.mp4` is the earlier 39-second launch video, made before the rename to Cove,, rendered from `video/launch.html` with `npm run video`. It's silent and predates the Developer Hub.
 
 ## Keyboard shortcuts
 
@@ -145,6 +190,7 @@ On macOS, use Cmd in place of Ctrl.
 | Settings | Ctrl+, |
 | Zoom in / out / reset | Ctrl+= / Ctrl+- / Ctrl+0 |
 | Developer Hub / DevTools | Ctrl+Shift+E / F12 |
+| View on Devices | Ctrl+Shift+M |
 | Full screen | F11 |
 
 ## Project layout
@@ -153,31 +199,37 @@ On macOS, use Cmd in place of Ctrl.
 src/main/main.js            Windows, tabs, menus, downloads, permissions, DRM, session restore
 src/main/extensions.js      Chrome extension APIs + Chrome Web Store installs
 src/main/apps.js            The GetConvertor tool catalogue (names, URLs, colors, icons)
-src/main/app-window.js      Standalone app window used by --convertium-app
+src/main/app-window.js      Standalone app window used by --cove-app
 src/main/perf.js            Low-end device detection, startup flags, sleeping-tab policy
 src/main/legacy.js          Compatibility Mode, prompt()/showModalDialog(), Backspace, certificate exceptions (+ legacy-preload.js)
 src/main/local-extensions.js  .crx/.zip/unpacked extension installs (incl. Manifest V2)
 src/main/devhub.js          Developer Hub backend: network/console capture, API client, React inspector, screenshots
 src/main/workspace.js       Local workspace server, file editing, npm scripts
 src/main/ai.js              AI connector: Anthropic (SDK), OpenAI-compatible, Gemini, Ollama
+src/main/testlab/           Test Lab: Dev-mode recorder, AI test generation, regression and unit runners, exports
+src/main/devices.js         Devices: multi-device rendering, layout checks, AI design review (UI in src/pages/devices/)
+src/main/seo.js             SEO analyser: rendered + server HTML, robots.txt, sitemap, link check, scoring
+src/pages/tests/            Test report page (also the downloadable HTML report)
 src/devhub/                 Developer Hub UI
-src/main/internal-pages.js  convertium:// pages and their JSON API
+src/main/internal-pages.js  cove:// pages and their JSON API
 src/main/preload.js         IPC bridge + extension toolbar for the browser UI (never given to web pages)
 src/main/store.js           Settings, bookmarks, history, session (JSON in the profile folder)
 src/main/constants.js       Name, URLs, search engines, theme colors
 src/ui/                     Tab strip, toolbar, bookmarks bar, find bar
 src/pages/                  newtab, history, settings, extensions, error, shared styles
 scripts/                    Dev launcher, packaging hooks (VMP signing, Linux launcher), icon and video renderers
-video/                      Launch video storyboard, assets and the rendered MP4
+video/                      Launch video and keynote film: storyboards, assets, soundtrack composer, renders
 ```
 
 To change branding, edit `src/main/constants.js` and the `build` section of `package.json`.
 
 ## Known limitations
 
-- **Extension API coverage.** Convertium adds the Chrome APIs Electron lacks (`src/main/extension-compat.js`): `runtime.onInstalled`, extension keyboard shortcuts (`commands`), `sidePanel` (opens beside the window), `identity.launchWebAuthFlow` (sign-in pop-ups) and `tts` (read aloud). It also exposes them on the `browser` namespace. Still missing: `identity.getAuthToken` (Google-account sign-in), `scripting` and `offscreen`, so extensions that depend on those lose those features.
+- **Extension API coverage.** Cove adds the Chrome APIs Electron lacks (`src/main/extension-compat.js`): `runtime.onInstalled`, extension keyboard shortcuts (`commands`), `sidePanel` (opens beside the window), `identity.launchWebAuthFlow` (sign-in pop-ups) and `tts` (read aloud). It also exposes them on the `browser` namespace. Still missing: `identity.getAuthToken` (Google-account sign-in), `scripting` and `offscreen`, so extensions that depend on those lose those features.
 - **Manifest V2 extensions** load and run today, including background pages and content scripts. Chromium prints a deprecation warning for them, and a future engine update may remove MV2 support.
 - **Things old sites relied on that no browser engine can bring back:** Flash, Java applets, ActiveX controls (other than the XMLHTTP shim) and TLS 1.0/1.1.
 - **`showModalDialog()`** blocks the calling page, like it did in old browsers. If the dialog can't start within 5 seconds, the call returns `undefined` and the dialog opens as a normal window.
-- **Google sign-in** can block embedded browsers. Convertium sends a standard Chrome user agent, which helps in most cases.
+- **Google sign-in** can block embedded browsers. Cove sends a standard Chrome user agent, which helps in most cases.
+- **Test Lab** records the top-level page only (not iframes). It doesn't record drag-and-drop, file uploads or hover-only menus. Unit tests need the app's modules served unbundled, for example by a dev server such as Vite or as plain scripts. For minified production bundles, export the suite and run Vitest against your source. Visual baselines are per machine, since fonts and GPU rendering differ. Generated tests are only as good as the model that wrote them, so review them before relying on them.
+- **Devices and SEO** see the page as this browser does. Devices emulates screen size, pixel density, touch and user agent in Chromium; it isn't a real iPhone or Safari. The SEO analyser checks up to 25 internal links per run and doesn't crawl the rest of the site.
 - **No built-in auto-update yet.** `electron-updater` can be added once release hosting is set up.

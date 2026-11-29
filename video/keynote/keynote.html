@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Cove — keynote film</title>
+<!--
+  Keynote-style product film. Every frame is a pure function of time:
+  VIDEO.renderFrame(t) poses the whole stage for second t. render.js steps
+  through it at 60 fps and muxes soundtrack.wav (see compose.js). Scene timing
+  comes from timeline.js, shared with the music, so cuts land on bar lines.
+  Open this file in a browser to preview in real time.
+-->
+<style>
+  :root {
+    --paper: #f5f5f7; --ink: #1d1d1f; --gray: #6e6e73; --soft: #86868b; --accent: #e8590c;
+    --display: "Inter Display", "Inter", "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #stage {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0;
+    background: var(--paper); color: var(--ink); font-family: var(--display);
+    -webkit-font-smoothing: antialiased; font-feature-settings: "ss01", "cv11";
+  }
+  .abs { position: absolute; will-change: transform, opacity; }
+  .scene { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
+  .h { font-weight: 650; letter-spacing: -0.045em; line-height: 1.02; white-space: nowrap; }
+  .gray { color: var(--gray); }
+  .accent { color: var(--accent); }
+  .line { display: block; overflow: hidden; padding: 0.06em 0.04em 0.12em; margin: -0.06em -0.04em -0.12em; }
+  .line > span { display: inline-block; will-change: transform; }
+  .body { font-family: "Inter", var(--display); font-size: 30px; line-height: 1.4; color: var(--gray); letter-spacing: -0.012em; font-weight: 450; }
+  .shot { display: block; filter: drop-shadow(0 30px 60px rgba(0, 0, 0, 0.13)); }
+  .panel { border-radius: 22px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,.04), 0 24px 70px rgba(0,0,0,.16); background: #fff; }
+  .panel img { display: block; width: 100%; }
+  .col { position: absolute; top: 0; width: 470px; }
+  .col .k { font-size: 44px; font-weight: 650; letter-spacing: -0.03em; color: var(--ink); margin: 26px 0 12px; }
+  .col .rule { height: 2px; background: var(--ink); transform-origin: 0 50%; }
+  .col .d { font-family: "Inter", var(--display); font-size: 25px; line-height: 1.42; color: var(--gray); letter-spacing: -0.01em; }
+  .wheel { position: absolute; left: 1060px; top: 0; height: 1080px; width: 760px; overflow: hidden;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 30%, #000 70%, transparent 100%); }
+  .wheel div { position: absolute; left: 0; font-size: 92px; font-weight: 650; letter-spacing: -0.04em; white-space: nowrap; }
+  .chip { display: inline-block; font-family: "Inter", var(--display); font-size: 22px; font-weight: 550; color: var(--gray);
+    padding: 10px 20px; border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 6px 18px rgba(0,0,0,.06); }
+  .caption { font-family: "Inter", var(--display); font-size: 28px; font-weight: 550; color: var(--ink); letter-spacing: -0.015em; text-align: center; }
+  .caption span { display: block; font-weight: 450; color: var(--gray); margin-top: 4px; font-size: 22px; }
+  #fade { position: absolute; inset: 0; background: #000; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bgdark" class="abs" style="inset:0;background:#000;opacity:0"></div>
+
+  <!-- 1 · Intro -->
+  <section class="scene" id="intro">
+    <img class="abs" id="i-logo" src="assets/logo.svg" style="left:890px;top:300px;width:140px;height:140px" alt="" />
+    <div class="abs h" id="i-name" style="left:0;width:1920px;top:480px;text-align:center;font-size:150px">
+      <span class="line"><span>Cove</span></span>
+    </div>
+    <div class="abs body" id="i-from" style="left:0;width:1920px;top:690px;text-align:center;font-size:34px">From GetConvertor.</div>
+  </section>
+
+  <!-- 2–3 · Hero + apps (one shared window, camera moves) -->
+  <section class="scene" id="hero">
+    <div class="abs h" id="h-title" style="left:0;width:1920px;top:112px;text-align:center;font-size:92px">
+      <span class="line"><span>Meet your new browser.</span></span>
+    </div>
+    <div class="abs" id="h-cam" style="left:0;top:0;width:1920px;height:1080px;transform-origin:0 0">
+      <img class="abs shot" id="h-win" src="assets/01-home.png" style="left:0;top:270px;width:1408px;height:976px" alt="" />
+    </div>
+    <div class="abs" id="a-veil" style="left:0;top:690px;width:1920px;height:390px;opacity:0;background:linear-gradient(180deg, rgba(245,245,247,0) 0, var(--paper) 150px)"></div>
+    <div class="abs h" id="a-title" style="left:0;width:1920px;top:850px;text-align:center;font-size:64px">
+      <span class="line"><span>Sixteen GetConvertor tools.</span></span>
+      <span class="line gray"><span>Each one a click away.</span></span>
+    </div>
+  </section>
+
+  <!-- 4 · Developer title -->
+  <section class="scene" id="devtitle">
+    <div class="abs h" id="d-title" style="left:0;width:1920px;top:330px;text-align:center;font-size:170px">
+      <span class="line gray"><span>Built for</span></span>
+      <span class="line"><span>developers.</span></span>
+    </div>
+  </section>
+
+  <!-- 5 · Network -->
+  <section class="scene" id="network">
+    <img class="abs shot" id="n-win" src="assets/03-network.png" style="left:256px;top:52px;width:1408px;height:976px" alt="" />
+    <div class="abs" id="n-text" style="left:150px;top:350px">
+      <div class="h" style="font-size:96px"><span class="line"><span>The Developer Hub.</span></span><span class="line gray"><span>Right beside the page.</span></span></div>
+      <div class="body" id="n-body" style="margin-top:34px;width:720px">Every request, its headers, payload and response — copy it as cURL, or send it straight to the built-in API tester.</div>
+    </div>
+    <div class="abs panel" id="n-panel" style="left:1190px;top:110px;width:520px"><img src="assets/hi-network.png" alt="" /></div>
+  </section>
+
+  <!-- 6 · AI -->
+  <section class="scene" id="ai">
+    <div class="abs" id="ai-text" style="left:150px;top:330px">
+      <div class="h" style="font-size:120px"><span class="line"><span>Errors,</span></span><span class="line"><span class="accent">explained.</span></span></div>
+      <div class="body" id="ai-body" style="margin-top:36px;width:640px">One click on a console error. AI reads the message, the stack and the code around it — then shows you the fix.</div>
+    </div>
+    <div class="abs panel" id="ai-panel" style="left:980px;top:150px;width:760px;border-radius:26px"><img src="assets/hi-ai-box.png" alt="" /></div>
+  </section>
+
+  <!-- 7 · Any model -->
+  <section class="scene" id="models">
+    <div class="abs" id="m-text" style="left:150px;top:380px">
+      <div class="h" style="font-size:120px"><span class="line"><span>Your AI.</span></span><span class="line gray"><span>Any model.</span></span></div>
+      <div class="body" id="m-body" style="margin-top:36px;width:640px">In the cloud, or running on your own machine. Your API keys stay on your device.</div>
+    </div>
+    <div class="wheel" id="m-wheel"></div>
+  </section>
+
+  <!-- 8 · Inspect & compare -->
+  <section class="scene" id="inspect">
+    <div class="abs h" id="x-title" style="left:0;width:1920px;top:112px;text-align:center;font-size:84px">
+      <span class="line"><span>See inside. Side by side.</span></span>
+    </div>
+    <div class="abs" id="x-left" style="left:70px;top:300px;width:880px">
+      <img class="shot" src="assets/05-react.png" style="width:880px" alt="" />
+      <div class="caption" style="margin-top:6px">React components, inspected.<span>Props, state and hooks — highlighted on the page.</span></div>
+    </div>
+    <div class="abs" id="x-right" style="left:970px;top:300px;width:880px">
+      <img class="shot" src="assets/07-compare.png" style="width:880px" alt="" />
+      <div class="caption" style="margin-top:6px">Environments, compared.<span>Pixel-level differences between any two URLs.</span></div>
+    </div>
+  </section>
+
+  <!-- 9 · Every computer -->
+  <section class="scene" id="everyone">
+    <div class="abs h" id="e-title" style="left:150px;top:190px;font-size:104px">
+      <span class="line"><span>Made for every computer.</span></span>
+      <span class="line gray"><span>And every website.</span></span>
+    </div>
+    <div class="abs" id="e-cols" style="left:150px;top:560px;width:1620px;height:400px">
+      <div class="col" style="left:0"><div class="rule"></div><div class="k">Sleeping tabs</div><div class="d">Tabs you aren't using rest, so the ones you are stay fast.</div></div>
+      <div class="col" style="left:575px"><div class="rule"></div><div class="k">Efficiency mode</div><div class="d">Turns itself on for lighter hardware. Fewer processes, less memory.</div></div>
+      <div class="col" style="left:1150px"><div class="rule"></div><div class="k">Compatibility mode</div><div class="d">Older sites, older extensions and long-gone browser features — working again.</div></div>
+    </div>
+  </section>
+
+  <!-- 10 · Light / dark -->
+  <section class="scene" id="theme">
+    <div class="abs" id="t-frame" style="left:256px;top:36px;width:1408px;height:976px;transform-origin:50% 0">
+      <img class="abs shot" id="t-light" src="assets/01-home.png" style="left:0;top:0;width:1408px" alt="" />
+      <img class="abs shot" id="t-dark" src="assets/11-home-dark.png" style="left:0;top:0;width:1408px" alt="" />
+    </div>
+    <div class="abs h" id="t-title" style="left:0;width:1920px;top:930px;text-align:center;font-size:72px">
+      <span class="line"><span id="t-word">Light. <span class="gray" id="t-or">Or dark.</span></span></span>
+    </div>
+  </section>
+
+  <!-- 11 · Outro -->
+  <section class="scene" id="outro" style="color:#f5f5f7">
+    <img class="abs" id="o-logo" src="assets/logo.svg" style="left:900px;top:286px;width:120px;height:120px" alt="" />
+    <div class="abs h" id="o-name" style="left:0;width:1920px;top:442px;text-align:center;font-size:132px"><span class="line"><span>Cove</span></span></div>
+    <div class="abs" id="o-os" style="left:0;width:1920px;top:650px;text-align:center;font-family:Inter;font-size:30px;font-weight:500;color:#a1a1a6;letter-spacing:-0.01em">Windows · macOS · Linux</div>
+    <div class="abs" id="o-url" style="left:0;width:1920px;top:720px;text-align:center;font-family:Inter;font-size:30px;font-weight:600;color:#f5f5f7;letter-spacing:-0.01em">getconvertor.com</div>
+  </section>
+
+  <div id="fade"></div>
+</div>
+
+<script src="timeline.js"></script>
+<script>
+  let TL = null, BAR = 2.5;
+  const S = {}; // scene start/end seconds by id
+
+  // ----------------------------------------------------------- easing
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const E = {
+    lin: (x) => x,
+    out: (x) => 1 - (1 - x) ** 3,
+    out4: (x) => 1 - (1 - x) ** 4,
+    expo: (x) => (x >= 1 ? 1 : 1 - 2 ** (-10 * x)),
+    inOut: (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2),
+    inOutQ: (x) => (x < 0.5 ? 8 * x ** 4 : 1 - (-2 * x + 2) ** 4 / 2),
+    in: (x) => x ** 3,
+  };
+  const P = (t, a, b, e = E.out4) => e(clamp((t - a) / (b - a)));
+  const $ = (id) => document.getElementById(id);
+  function pose(el, { x = 0, y = 0, s = 1, o = 1, blur = 0 } = {}) {
+    el.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${s})`;
+    el.style.opacity = o;
+    el.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : '';
+  }
+  // Masked line reveal: each .line's inner span rises from below its own clip.
+  function lines(el, t, start, { step = 0.12, dur = 0.95, out = null, outDur = 0.5 } = {}) {
+    el.querySelectorAll('.line > span').forEach((span, i) => {
+      const k = P(t, start + i * step, start + i * step + dur, E.expo);
+      const ko = out == null ? 0 : P(t, out + i * 0.06, out + i * 0.06 + outDur, E.in);
+      span.style.transform = `translate3d(0, ${lerp(110, 0, k) - ko * 115}%, 0)`;
+      // Glyph descenders/ascenders reach past the line box, so also fade: nothing lingers in the clip.
+      span.style.opacity = clamp(k * 4) * (1 - ko);
+    });
+  }
+  const fadeIn = (el, t, a, d = 0.9, rise = 24) => { const k = P(t, a, a + d, E.out4); pose(el, { y: lerp(rise, 0, k), o: k }); return k; };
+
+  // ------------------------------------------------------------ build
+  const MODELS = ['Claude', 'OpenAI', 'Gemini', 'Ollama', 'LM Studio', 'Mistral', 'Groq', 'OpenRouter', 'DeepSeek', 'Your own server'];
+  function init(timeline) {
+    TL = timeline;
+    BAR = (60 / TL.bpm) * TL.beatsPerBar;
+    for (const s of TL.scenes) S[s.id] = { a: s.bar * BAR, b: (s.bar + s.bars) * BAR };
+    S.heroAll = { a: S.hero.a, b: S.apps.b }; // hero + apps share one window and camera
+    const wheel = $('m-wheel');
+    MODELS.forEach((m) => { const d = document.createElement('div'); d.textContent = m; wheel.append(d); });
+    fit();
+    renderFrame(0);
+  }
+  function fit() { const k = Math.min(innerWidth / 1920, innerHeight / 1080); $('stage').style.transform = `scale(${k})`; }
+  addEventListener('resize', fit);
+
+  // Scene visibility with short dissolves around its window.
+  function vis(id, t, fin = 0.35, fout = 0.35) {
+    const { a, b } = S[id];
+    if (id === 'heroAll') id = 'hero';
+    // Fade in after the cut and out before the next one: scenes never overlap.
+    const o = clamp(Math.min((t - a) / fin, (b - t) / fout));
+    const el = $(id);
+    el.style.opacity = o;
+    el.style.visibility = o > 0.001 ? 'visible' : 'hidden';
+    return o > 0.001;
+  }
+
+  // ----------------------------------------------------------- frame
+  function renderFrame(t) {
+    const stage = $('stage');
+
+    // 1 · Intro (0–5 s)
+    if (vis('intro', t, 0.001, 0.4)) {
+      const a = S.intro.a;
+      const k = P(t, a + 0.35, a + 1.7, E.expo);
+      pose($('i-logo'), { y: lerp(26, 0, k), s: lerp(0.86, 1, k), o: P(t, a + 0.35, a + 1.0), blur: lerp(10, 0, k) });
+      lines($('i-name'), t, a + 1.05, { dur: 1.1 });
+      fadeIn($('i-from'), t, a + 2.15, 1.0, 14);
+      const out = P(t, S.intro.b - 0.7, S.intro.b, E.in);
+      $('intro').style.transform = `scale(${1 + out * 0.04})`;
+    }
+
+    // 2–3 · Hero & apps (5–15 s): one window, camera push into the tool grid.
+    if (vis('heroAll', t, 0.4, 0.45)) {
+      const a = S.hero.a, appsA = S.apps.a;
+      lines($('h-title'), t, a + 0.15, { out: appsA - 0.35, outDur: 0.45 });
+      const rise = P(t, a + 0.45, a + 2.3, E.expo);
+      const push = P(t, a + 2.3, appsA, E.lin);
+      // Window: rises in at 92% width, settles, then drifts closer.
+      const baseS = 0.92 + 0.02 * push;
+      // Camera into the apps panel (274..1134 × 449..753 in screenshot space).
+      const z = P(t, appsA - 0.15, appsA + 1.5, E.inOutQ);
+      const drift = P(t, appsA + 1.5, S.apps.b, E.lin);
+      const zoom = lerp(1, 1.62 + 0.03 * drift, z);
+      const x0 = (1920 - 1408 * baseS) / 2;
+      const cx = x0 + 704 * baseS, cy = 270 + 601 * baseS; // panel centre on stage before zoom
+      const win = $('h-win');
+      win.style.transformOrigin = '0 0';
+      win.style.transform = `translate3d(${x0}px, ${lerp(240, 0, rise)}px, 0) scale(${baseS})`;
+      win.style.opacity = clamp(rise * 1.4);
+      // Camera transform around the panel centre, moving it to screen centre (slightly above).
+      const targetX = 960, targetY = 500;
+      const camX = lerp(0, targetX - cx * zoom, z);
+      const camY = lerp(0, targetY - cy * zoom, z);
+      $('h-cam').style.transform = z > 0 ? `translate3d(${camX}px, ${camY}px, 0) scale(${zoom})` : 'none';
+      $('a-veil').style.opacity = P(t, appsA + 0.4, appsA + 1.3, E.inOut);
+      lines($('a-title'), t, appsA + 0.9, { step: 0.16 });
+    }
+
+    // 4 · "Built for developers." (15–20 s): the music break.
+    if (vis('devtitle', t, 0.45, 0.25)) {
+      const a = S.devtitle.a;
+      lines($('d-title'), t, a + 0.25, { step: 0.22, dur: 1.2, out: S.devtitle.b - 0.75, outDur: 0.55 });
+      const s = lerp(1.0, 1.035, P(t, a, S.devtitle.b, E.lin));
+      $('d-title').style.transform = `scale(${s})`;
+      $('d-title').style.transformOrigin = '50% 50%';
+    }
+
+    // 5 · Network (20–25 s) — lands on the drop.
+    if (vis('network', t, 0.05, 0.4)) {
+      const a = S.network.a;
+      const land = P(t, a, a + 1.1, E.expo);
+      const dim = P(t, a + 1.2, a + 2.1, E.inOut);
+      pose($('n-win'), { s: lerp(1.06, 1, land) * lerp(1, 0.9, dim), o: lerp(1, 0.07, dim), blur: dim * 6, x: lerp(0, 300, dim) });
+      lines($('n-text'), t, a + 1.5, { step: 0.14 });
+      fadeIn($('n-body'), t, a + 2.15, 1.0, 16);
+      const pk = P(t, a + 1.35, a + 2.6, E.expo);
+      pose($('n-panel'), { y: lerp(110, 0, pk) - P(t, a + 2.6, S.network.b, E.lin) * 18, o: clamp(pk * 1.6), s: lerp(0.96, 1, pk) });
+    }
+
+    // 6 · AI (25–30 s)
+    if (vis('ai', t, 0.4, 0.4)) {
+      const a = S.ai.a;
+      lines($('ai-text'), t, a + 0.25, { step: 0.16 });
+      fadeIn($('ai-body'), t, a + 1.0, 1.0, 16);
+      const k = P(t, a + 0.1, a + 1.6, E.expo);
+      // panel reveals top-down like the answer streaming in
+      const reveal = P(t, a + 0.6, a + 2.6, E.out);
+      const panel = $('ai-panel');
+      pose(panel, { y: lerp(90, 0, k) - P(t, a + 1.6, S.ai.b, E.lin) * 14, o: clamp(k * 1.6), s: lerp(0.97, 1, k) });
+      panel.style.clipPath = `inset(0 0 ${lerp(62, 0, reveal)}% 0 round 26px)`;
+    }
+
+    // 7 · Any model (30–35 s) — names roll past a fixed reading line.
+    if (vis('models', t, 0.4, 0.4)) {
+      const a = S.models.a;
+      lines($('m-text'), t, a + 0.2, { step: 0.16 });
+      fadeIn($('m-body'), t, a + 0.95, 1.0, 16);
+      const items = $('m-wheel').children;
+      const pitch = 132, centre = 540 - 56;
+      // step through names with a smooth hold on each
+      const steps = (t - a - 0.4) / 0.42;
+      const whole = Math.floor(steps), frac = steps - whole;
+      const pos = clamp(whole + E.inOutQ(clamp(frac * 1.6)), -1, MODELS.length - 1);
+      [...items].forEach((el, i) => {
+        const d = i - pos;
+        el.style.top = `${centre + d * pitch}px`;
+        const near = clamp(1 - Math.abs(d));
+        el.style.color = near > 0.5 ? 'var(--ink)' : 'var(--soft)';
+        el.style.opacity = clamp(1 - Math.abs(d) * 0.32) * P(t, a + 0.3, a + 0.9);
+        el.style.transform = `scale(${lerp(0.78, 1, near)})`;
+        el.style.transformOrigin = '0 50%';
+      });
+    }
+
+    // 8 · Inspect & compare (35–40 s)
+    if (vis('inspect', t, 0.4, 0.4)) {
+      const a = S.inspect.a;
+      lines($('x-title'), t, a + 0.15);
+      const l = P(t, a + 0.35, a + 1.8, E.expo), r = P(t, a + 0.6, a + 2.05, E.expo);
+      const drift = P(t, a + 1.8, S.inspect.b, E.lin);
+      pose($('x-left'), { y: lerp(120, 0, l) - drift * 10, o: clamp(l * 1.5) });
+      pose($('x-right'), { y: lerp(120, 0, r) - drift * 10, o: clamp(r * 1.5) });
+    }
+
+    // 9 · Every computer (40–45 s)
+    if (vis('everyone', t, 0.4, 0.4)) {
+      const a = S.everyone.a;
+      lines($('e-title'), t, a + 0.15, { step: 0.18 });
+      [...$('e-cols').children].forEach((col, i) => {
+        const st = a + 0.9 + i * 0.32;
+        col.querySelector('.rule').style.transform = `scaleX(${P(t, st, st + 0.9, E.expo)})`;
+        fadeIn(col.querySelector('.k'), t, st + 0.15, 0.8, 18);
+        fadeIn(col.querySelector('.d'), t, st + 0.35, 0.9, 14);
+      });
+    }
+
+    // 10 · Light / dark (45–50 s) — a wipe, and the stage itself goes dark.
+    if (vis('theme', t, 0.4, 0.25)) {
+      const a = S.theme.a;
+      const enter = P(t, a, a + 1.3, E.expo);
+      // Window kept small enough that the title below never touches it.
+      pose($('t-frame'), { y: lerp(80, 0, enter), o: clamp(enter * 1.5), s: lerp(0.84, 0.86, enter) * lerp(1, 0.96, P(t, a + 1.3, S.theme.b, E.lin)) });
+      // 1) the window wipes from light to dark on a light stage …
+      const w = P(t, a + 1.5, a + 3.0, E.inOutQ);
+      $('t-dark').style.clipPath = `inset(0 ${lerp(100, 0, w)}% 0 0)`;
+      lines($('t-title'), t, a + 0.45, { out: a + 3.55, outDur: 0.5 });
+      $('t-or').style.opacity = lerp(0.35, 1, P(t, a + 2.0, a + 2.7));
+    }
+    // 2) … then the title leaves and the whole stage goes black for the outro.
+    $('bgdark').style.opacity = P(t, S.theme.a + 3.5, S.theme.a + 4.6, E.inOut);
+
+    // 11 · Outro (50–57.5 s)
+    if (vis('outro', t, 0.3, 0.001)) {
+      const a = S.outro.a;
+      const k = P(t, a + 0.35, a + 1.6, E.expo);
+      pose($('o-logo'), { y: lerp(24, 0, k), s: lerp(0.86, 1, k), o: P(t, a + 0.35, a + 1.0), blur: lerp(10, 0, k) });
+      lines($('o-name'), t, a + 0.95, { dur: 1.1 });
+      fadeIn($('o-os'), t, a + 2.0, 1.0, 12);
+      fadeIn($('o-url'), t, a + 2.5, 1.0, 12);
+    }
+
+    // Global fade from / to black.
+    $('fade').style.opacity = Math.max(1 - P(t, 0, 0.6, E.lin), P(t, TL.duration - 1.1, TL.duration - 0.15, E.inOut));
+  }
+
+  window.VIDEO = { init, renderFrame, get FPS() { return TL.fps; }, get DURATION() { return TL.duration; } };
+
+  // Real-time preview (with music) when opened directly in a browser.
+  if (!location.search.includes('render')) {
+    {
+      const tl = window.TIMELINE;
+      init(tl);
+      const audio = new Audio('soundtrack.wav');
+      let t0 = null;
+      const loop = (now) => { if (t0 == null) t0 = now; const t = ((now - t0) / 1000) % tl.duration; renderFrame(t); requestAnimationFrame(loop); };
+      document.addEventListener('click', () => { audio.currentTime = 0; t0 = null; audio.play(); }, { once: false });
+      requestAnimationFrame(loop);
+    }
+  }
+</script>
+</body>
+</html>

@@ -1,8 +1,8 @@
 {
-  "name": "convertium",
-  "productName": "Convertium",
+  "name": "cove-browser",
+  "productName": "Cove",
   "version": "1.0.0",
-  "description": "Convertium \u2014 a fast, private, Chromium-based browser by GetConvertor",
+  "description": "Cove \u2014 a fast, private, Chromium-based browser by GetConvertor",
   "main": "src/main/main.js",
   "author": "GetConvertor",
   "license": "MIT",
@@ -15,11 +15,17 @@
     "dist:mac": "electron-builder --mac",
     "vmp:dev": "python3 -m castlabs_evs.vmp sign-pkg node_modules/electron/dist",
     "video": "electron scripts/render-video.js",
-    "icons": "electron scripts/make-icons.js"
+    "icons": "electron scripts/make-icons.js",
+    "video:music": "node video/keynote/compose.js",
+    "video:keynote": "electron video/keynote/render.js",
+    "video:music2": "node video/keynote2/compose.js",
+    "video:keynote2": "electron video/keynote2/render.js",
+    "video:ad-music": "node video/ad/compose.js",
+    "video:ad": "electron video/ad/render.js"
   },
   "build": {
-    "appId": "com.getconvertor.convertium",
-    "productName": "Convertium",
+    "appId": "com.getconvertor.cove",
+    "productName": "Cove",
     "copyright": "Copyright \u00a9 2026 GetConvertor",
     "directories": {
       "output": "dist",
@@ -84,7 +90,7 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Convertium",
+      "shortcutName": "Cove",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "installerHeaderIcon": "build/icon.ico",
@@ -126,6 +132,8 @@
     },
     "linux": {
       "category": "Network;WebBrowser",
+      "synopsis": "Fast, private browser with built-in developer tools",
+      "description": "Cove is a fast, private, Chromium-based browser by GetConvertor, with GetConvertor tools, Chrome extensions, protected streaming and developer tools: Test Lab, Devices, SEO analyser and AI help from any model.",
       "target": [
         "AppImage",
         "deb",
@@ -139,7 +147,7 @@
       ],
       "desktop": {
         "entry": {
-          "Name": "Convertium",
+          "Name": "Cove",
           "Comment": "Browse the web"
         }
       },
@@ -172,7 +180,7 @@
           "path": "/Applications"
         }
       ],
-      "title": "Convertium ${version}"
+      "title": "Cove ${version}"
     }
   },
   "devDependencies": {
@@ -182,7 +190,7 @@
   "allowScripts": {
     "electron": true
   },
-  "desktopName": "convertium.desktop",
+  "desktopName": "cove-browser.desktop",
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
     "adm-zip": "^0.5.18",

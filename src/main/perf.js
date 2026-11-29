@@ -15,7 +15,9 @@ function deviceInfo() {
 
 function readEarlySettings(app) {
   try {
-    return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'convertium-data.json'), 'utf8'));
+    const dir = app.getPath('userData');
+    const file = ['cove-data.json', 'convertium-data.json'].map((f) => path.join(dir, f)).find((f) => fs.existsSync(f));
+    return file ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
   } catch {
     return {};
   }

@@ -141,7 +141,30 @@ function anthropicError(err) {
 
 // ------------------------------------------------------------- streaming
 
-// Stream a reply. messages: [{ role: 'user'|'assistant', content: string }].
+// Message content is a string, or an array of parts for models that take images:
+// [{ type: 'text', text }, { type: 'image', mime: 'image/jpeg', data: <base64> }].
+const parts = (content) => (typeof content === 'string' ? [{ type: 'text', text: content }] : content);
+const textOf = (content) => parts(content).filter((p) => p.type === 'text').map((p) => p.text).join('\n\n');
+const asAnthropic = (m) => ({
+  role: m.role,
+  content: typeof m.content === 'string' ? m.content : m.content.map((p) => (p.type === 'image'
+    ? { type: 'image', source: { type: 'base64', media_type: p.mime, data: p.data } } : { type: 'text', text: p.text })),
+});
+const asOpenAI = (m) => ({
+  role: m.role,
+  content: typeof m.content === 'string' ? m.content : m.content.map((p) => (p.type === 'image'
+    ? { type: 'image_url', image_url: { url: `data:${p.mime};base64,${p.data}` } } : { type: 'text', text: p.text })),
+});
+const asGemini = (m) => ({
+  role: m.role === 'assistant' ? 'model' : 'user',
+  parts: parts(m.content).map((p) => (p.type === 'image' ? { inlineData: { mimeType: p.mime, data: p.data } } : { text: p.text })),
+});
+const asOllama = (m) => {
+  const imgs = parts(m.content).filter((p) => p.type === 'image').map((p) => p.data);
+  return { role: m.role, content: textOf(m.content), ...(imgs.length ? { images: imgs } : {}) };
+};
+
+// Stream a reply. messages: [{ role: 'user'|'assistant', content }] (see parts above).
 // Calls onText(chunk) as text arrives; resolves with the full text.
 async function stream({ system, messages, onText, signal, maxTokens = 4096 }) {
   const c = resolved();
@@ -156,7 +179,7 @@ async function stream({ system, messages, onText, signal, maxTokens = 4096 }) {
       model: c.model,
       max_tokens: Math.max(maxTokens, 16000),
       system,
-      messages,
+      messages: messages.map(asAnthropic),
       ...(EFFORT_MODEL.test(c.model) ? { output_config: { effort: 'medium' } } : {}),
     };
     try {
@@ -177,7 +200,7 @@ async function stream({ system, messages, onText, signal, maxTokens = 4096 }) {
       method: 'POST',
       signal,
       headers: { 'content-type': 'application/json', ...(c.key ? { authorization: `Bearer ${c.key}` } : {}) },
-      body: JSON.stringify({ model: c.model, stream: true, max_tokens: maxTokens, messages: [{ role: 'system', content: system }, ...messages] }),
+      body: JSON.stringify({ model: c.model, stream: true, max_tokens: maxTokens, messages: [{ role: 'system', content: system }, ...messages.map(asOpenAI)] }),
     });
     if (!res.ok) throw await httpError(res);
     for await (const line of lines(res)) {
@@ -197,7 +220,7 @@ async function stream({ system, messages, onText, signal, maxTokens = 4096 }) {
       headers: { 'content-type': 'application/json', 'x-goog-api-key': c.key },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
-        contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+        contents: messages.map(asGemini),
         generationConfig: { maxOutputTokens: maxTokens },
       }),
     });
@@ -214,7 +237,7 @@ async function stream({ system, messages, onText, signal, maxTokens = 4096 }) {
       method: 'POST',
       signal,
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: c.model, stream: true, messages: [{ role: 'system', content: system }, ...messages] }),
+      body: JSON.stringify({ model: c.model, stream: true, messages: [{ role: 'system', content: system }, ...messages.map(asOllama)] }),
     });
     if (!res.ok) throw await httpError(res);
     for await (const line of lines(res)) {
