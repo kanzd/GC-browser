@@ -2,33 +2,33 @@
   "name": "convertium",
   "productName": "Convertium",
   "version": "1.0.0",
-  "description": "Convertium — a fast, private, Chromium-based browser by GetConvertor",
+  "description": "Convertium \u2014 a fast, private, Chromium-based browser by GetConvertor",
   "main": "src/main/main.js",
   "author": "GetConvertor",
   "license": "MIT",
   "homepage": "https://getconvertor.com",
   "scripts": {
     "start": "node scripts/start.js",
-    "icon": "electron scripts/make-icon.js",
     "dist": "electron-builder",
     "dist:linux": "electron-builder --linux",
     "dist:win": "electron-builder --win",
     "dist:mac": "electron-builder --mac",
     "vmp:dev": "python3 -m castlabs_evs.vmp sign-pkg node_modules/electron/dist",
-    "video": "electron scripts/render-video.js"
+    "video": "electron scripts/render-video.js",
+    "icons": "electron scripts/make-icons.js"
   },
   "build": {
     "appId": "com.getconvertor.convertium",
     "productName": "Convertium",
-    "copyright": "Copyright © 2026 GetConvertor",
+    "copyright": "Copyright \u00a9 2026 GetConvertor",
     "directories": {
       "output": "dist",
       "buildResources": "build"
     },
     "files": [
       "src/**/*",
-      "build/icon.png",
-      "package.json"
+      "package.json",
+      "build/icon.png"
     ],
     "icon": "build/icon.png",
     "protocols": [
@@ -77,13 +77,21 @@
           "sha256"
         ],
         "rfc3161TimeStampServer": "http://timestamp.digicert.com"
-      }
+      },
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Convertium"
+      "shortcutName": "Convertium",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/installerSidebar.bmp",
+      "installerHeader": "build/installerHeader.bmp",
+      "createStartMenuShortcut": true
     },
     "mac": {
       "category": "public.app-category.productivity",
@@ -113,7 +121,8 @@
         "NSMicrophoneUsageDescription": "Websites you visit can ask to use your microphone.",
         "NSLocationUsageDescription": "Websites you visit can ask for your location.",
         "NSLocationWhenInUseUsageDescription": "Websites you visit can ask for your location."
-      }
+      },
+      "icon": "build/icon.icns"
     },
     "linux": {
       "category": "Network;WebBrowser",
@@ -134,13 +143,37 @@
           "Comment": "Browse the web"
         }
       },
-      "syncDesktopName": true
+      "syncDesktopName": true,
+      "icon": "build/icons"
     },
     "electronDownload": {
       "mirror": "https://github.com/castlabs/electron-releases/releases/download/"
     },
     "afterPack": "scripts/after-pack.js",
-    "afterSign": "scripts/after-sign.js"
+    "afterSign": "scripts/after-sign.js",
+    "dmg": {
+      "icon": "build/icon.icns",
+      "background": "build/background.png",
+      "iconSize": 96,
+      "window": {
+        "width": 540,
+        "height": 380
+      },
+      "contents": [
+        {
+          "x": 140,
+          "y": 190,
+          "type": "file"
+        },
+        {
+          "x": 400,
+          "y": 190,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ],
+      "title": "Convertium ${version}"
+    }
   },
   "devDependencies": {
     "electron": "github:castlabs/electron-releases#v45.2.1+wvcus",

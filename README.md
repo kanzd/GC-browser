@@ -2,7 +2,7 @@
 
 A fast, private, Chromium-based desktop browser by **GetConvertor**, for Windows, macOS and Linux.
 
-Convertium is built on [castLabs Electron for Content Security](https://github.com/castlabs/electron-releases). That's the Chromium engine (Chromium 140 in Electron 45) with Google's Widevine DRM module, so protected streaming works.
+Convertium is built on [castLabs Electron for Content Security](https://github.com/castlabs/electron-releases). That's the Chromium engine (Chromium 156 in Electron 45.2) with Google's Widevine DRM module, so protected streaming works.
 
 ## Features
 
