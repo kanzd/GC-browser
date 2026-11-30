@@ -21,7 +21,9 @@
     "video:music2": "node video/keynote2/compose.js",
     "video:keynote2": "electron video/keynote2/render.js",
     "video:ad-music": "node video/ad/compose.js",
-    "video:ad": "electron video/ad/render.js"
+    "video:ad": "electron video/ad/render.js",
+    "video:tour-music": "node video/tour/compose.js",
+    "video:tour": "electron video/tour/render.js"
   },
   "build": {
     "appId": "com.getconvertor.cove",

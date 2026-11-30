@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>A tour of Cove — every feature</title>
+<!--
+  Feature-tour film. Every frame is a pure function of time: VIDEO.renderFrame(t)
+  poses the stage for second t; render.js captures it at 60 fps and muxes the
+  soundtrack from compose.js. Chapter timing comes from timeline.js.
+  Open this file in a browser to preview (click to play with sound).
+-->
+<style>
+  :root {
+    --paper: #f4f2ec; --ink: #141414; --gray: #6b6a66; --soft: #b3b0a8; --line: #dcd8cf; --accent: #ff5b14;
+    --display: "Inter Display", "Inter", system-ui, sans-serif;
+    --mono: "DejaVu Sans Mono", "Liberation Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0; background: var(--paper); color: var(--ink); font-family: var(--display); -webkit-font-smoothing: antialiased; }
+  .abs { position: absolute; will-change: transform, opacity; }
+  .scene { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
+  .line { display: block; overflow: hidden; padding: 0.06em 0.04em 0.14em; margin: -0.06em -0.04em -0.14em; }
+  .line > span { display: inline-block; will-change: transform; }
+  .num { font-family: var(--mono); font-size: 19px; letter-spacing: 0.06em; color: var(--accent); }
+  .head { font-weight: 700; font-size: 78px; letter-spacing: -0.045em; line-height: 1.02; white-space: nowrap; }
+  .sub { font-family: "Inter"; font-size: 26px; line-height: 1.42; color: var(--gray); letter-spacing: -0.01em; width: 1180px; }
+  .card { border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 1px 2px rgba(20,20,20,.06), 0 18px 48px rgba(20,20,20,.12); }
+  .card img, .win img { display: block; width: 100%; }
+  .pills { display: flex; flex-wrap: wrap; gap: 12px; }
+  .pill { font-family: "Inter"; font-size: 22px; font-weight: 550; padding: 10px 18px; border-radius: 999px; background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; }
+  .pill b { color: var(--accent); font-weight: 650; }
+  .co { position: absolute; width: 0; height: 0; }
+  .co .dot { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px rgba(255,91,20,.22); }
+  .co .ln { position: absolute; left: -1px; top: 0; width: 2px; background: var(--accent); transform-origin: 0 0; }
+  .co .lb { position: absolute; left: 0; transform: translateX(-50%); font-family: "Inter"; font-size: 21px; font-weight: 650; white-space: nowrap; color: var(--ink); background: var(--paper); padding: 2px 8px; border-radius: 6px; }
+  .stat { width: 300px; }
+  .stat b { display: block; font-size: 64px; font-weight: 700; letter-spacing: -0.04em; color: var(--ink); }
+  .stat span { display: block; font-family: "Inter"; font-size: 21px; line-height: 1.4; color: var(--gray); margin-top: 4px; }
+  .step { position: absolute; width: 640px; display: flex; gap: 22px; align-items: flex-start; }
+  .step .n { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; font-family: var(--mono); font-size: 20px; box-shadow: inset 0 0 0 2px var(--line); color: var(--soft); flex: none; }
+  .step .t { font-size: 36px; font-weight: 700; letter-spacing: -0.03em; color: var(--soft); }
+  .step .d { font-family: "Inter"; font-size: 21px; line-height: 1.4; color: var(--soft); margin-top: 4px; }
+  .step.on .n { background: var(--accent); box-shadow: none; color: #fff; }
+  .step.on .t { color: var(--ink); }
+  .step.on .d { color: var(--gray); }
+  #rail { position: absolute; left: 86px; top: 150px; width: 300px; }
+  #rail .cap { font-family: var(--mono); font-size: 15px; letter-spacing: 0.18em; color: var(--gray); margin-bottom: 22px; }
+  #rail .it { height: 40px; display: flex; align-items: center; gap: 14px; font-family: "Inter"; font-size: 20px; color: var(--soft); white-space: nowrap; }
+  #rail .it i { font-style: normal; font-family: var(--mono); font-size: 14px; width: 26px; }
+  #rail .it.done { color: #8f8c85; }
+  #rail .it.on { color: var(--ink); font-weight: 650; }
+  #rail .it.on i { color: var(--accent); }
+  #rail .bar { position: absolute; left: -22px; width: 4px; height: 28px; border-radius: 4px; background: var(--accent); }
+  #rule { position: absolute; left: 410px; top: 120px; width: 1px; height: 840px; background: var(--line); }
+  .frame { position: absolute; background: #121214; box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 24px 60px rgba(20,20,20,.25); }
+  .frame .scr { position: absolute; overflow: hidden; background: #fff; }
+  .frame .scr img { position: absolute; left: 0; top: 0; display: block; }
+  #fade { position: absolute; inset: 0; background: #000; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="rule" class="abs"></div>
+  <div id="rail" class="abs"></div>
+
+  <!-- Intro -->
+  <section class="scene" id="intro">
+    <img class="abs" id="i-logo" src="assets/logo.svg" alt="" style="left:870px;top:250px;width:180px;height:180px" />
+    <div class="abs head" id="i-name" style="left:0;width:1920px;top:460px;text-align:center;font-size:170px;letter-spacing:-0.055em"><span class="line"><span>Cove</span></span></div>
+    <div class="abs sub" id="i-sub" style="left:0;width:1920px;top:690px;text-align:center;font-size:34px">A tour of every feature.</div>
+  </section>
+
+  <!-- 01 Browsing -->
+  <section class="scene ch" id="browsing">
+    <img class="abs card v" data-d="0.5" src="assets/c-chrome.png" alt="" style="left:470px;top:360px;width:1370px" />
+    <div class="co v" data-d="1.3" style="left:560px;top:499px"><i class="dot"></i><i class="ln" style="height:96px"></i><span class="lb" style="top:100px">Bookmarks bar</span></div>
+    <div class="co v" data-d="1.5" style="left:860px;top:417px"><i class="dot"></i><i class="ln" style="height:178px"></i><span class="lb" style="top:182px">Tabs</span></div>
+    <div class="co v" data-d="1.7" style="left:1230px;top:460px"><i class="dot"></i><i class="ln" style="height:135px"></i><span class="lb" style="top:139px">Search or type an address</span></div>
+    <div class="abs pills v" data-d="2.3" style="left:470px;top:740px;width:1370px"><span class="pill">Session restore</span><span class="pill">Find in page</span><span class="pill">Downloads</span><span class="pill">Zoom</span><span class="pill">Keyboard shortcuts</span><span class="pill">Choice of search engine</span></div>
+  </section>
+
+  <!-- 02 Tools -->
+  <section class="scene ch" id="tools">
+    <img class="abs card v" data-d="0.5" src="assets/c-apps.png" alt="" style="left:470px;top:350px;width:960px" />
+    <img class="abs card v" data-d="0.8" src="assets/c-toolsuite.png" alt="" style="left:1470px;top:350px;width:370px" />
+    <div class="abs sub v" data-d="1.1" style="left:1470px;top:625px;width:370px;font-size:20px">The same tools on getconvertor.com</div>
+    <div class="abs pills v" data-d="1.6" style="left:470px;top:740px;width:1370px"><span class="pill">PDF Editor</span><span class="pill">PDF Merger</span><span class="pill">JSON Formatter</span><span class="pill">JWT Decoder</span><span class="pill">Regex Tester</span><span class="pill">SQL Formatter</span><span class="pill">QR Generator</span><span class="pill"><b>+ 9 more</b></span></div>
+  </section>
+
+  <!-- 03 Extensions -->
+  <section class="scene ch" id="extensions">
+    <img class="abs card v" data-d="0.45" src="assets/c-extensions.png" alt="" style="left:470px;top:340px;width:1100px" />
+    <div class="abs pills v" data-d="1.0" style="left:470px;top:840px;width:1370px"><span class="pill">Chrome Web Store</span><span class="pill">Install .crx or .zip</span><span class="pill">Load unpacked</span><span class="pill"><b>Manifest V2</b> supported</span></div>
+  </section>
+
+  <!-- 04 Streaming -->
+  <section class="scene ch" id="streaming">
+    <img class="abs card v" data-d="0.45" src="assets/c-set-about.png" alt="" style="left:470px;top:380px;width:1010px" />
+    <div class="abs v" id="drm-ring" data-d="1.1" style="left:576px;top:546px;width:386px;height:44px;border-radius:10px;box-shadow:0 0 0 3px var(--accent), 0 0 0 9px rgba(255,91,20,.18)"></div>
+    <div class="abs pills v" data-d="1.3" style="left:470px;top:720px;width:1100px"><span class="pill">Widevine DRM built in</span><span class="pill">Chromium 156 engine</span></div>
+  </section>
+
+  <!-- 05 Private windows -->
+  <section class="scene ch" id="private">
+    <div class="abs v" data-d="0.45" style="left:470px;top:350px;width:900px;height:480px;border-radius:16px;overflow:hidden;background:#1e1a2b;box-shadow:0 24px 60px rgba(30,26,43,.35)">
+      <div style="height:46px;background:#2a2440;display:flex;align-items:flex-end;padding:0 14px;gap:8px">
+        <div style="height:36px;width:230px;border-radius:10px 10px 0 0;background:#1e1a2b;color:#ece8f7;font-family:Inter;font-size:16px;display:flex;align-items:center;padding:0 14px">New Tab</div>
+        <div style="margin-left:auto;margin-bottom:8px;font-family:Inter;font-size:15px;font-weight:650;color:#b69cff;background:rgba(182,156,255,.16);padding:4px 12px;border-radius:999px">Private</div>
+      </div>
+      <div style="height:44px;background:#1e1a2b;border-bottom:1px solid #3e3659;display:flex;align-items:center;padding:0 16px"><div style="flex:1;height:30px;border-radius:999px;background:#322b4b;color:#8a82a6;font-family:Inter;font-size:15px;display:flex;align-items:center;padding:0 14px">Search or enter address</div></div>
+      <div style="padding:64px 70px;color:#ece8f7;font-family:Inter">
+        <div style="font-size:40px;font-weight:700;letter-spacing:-0.03em">You're browsing privately</div>
+        <div style="font-size:21px;color:#b8b0d0;margin-top:16px;line-height:1.55">Cove won't keep this window's history, cookies or site data after you close it. Downloads and bookmarks you make are kept.</div>
+      </div>
+    </div>
+    <div class="abs pills v" data-d="1.0" style="left:1420px;top:380px;width:420px;flex-direction:column;align-items:flex-start"><span class="pill">Separate cookies & storage</span><span class="pill">Nothing kept on close</span><span class="pill">Extensions stay off</span><span class="pill">Ctrl + Shift + N</span></div>
+  </section>
+
+  <!-- 06 Performance -->
+  <section class="scene ch" id="performance">
+    <img class="abs card v" data-d="0.45" src="assets/c-set-perf.png" alt="" style="left:470px;top:360px;width:1010px" />
+    <div class="abs stat v" data-d="1.0" style="left:1540px;top:360px"><b>≤ 4 GB</b><span>RAM or ≤ 2 cores: efficiency mode turns on by itself.</span></div>
+    <div class="abs stat v" data-d="1.3" style="left:1540px;top:560px"><b>6</b><span>background tabs awake at most in efficiency mode — the rest sleep.</span></div>
+    <div class="abs stat v" data-d="1.6" style="left:1540px;top:760px"><b>1</b><span>tab loads at startup. The others load when you open them.</span></div>
+  </section>
+
+  <!-- 07 Compatibility -->
+  <section class="scene ch" id="compat">
+    <img class="abs card v" data-d="0.45" src="assets/c-set-compat.png" alt="" style="left:470px;top:360px;width:1010px" />
+    <div class="abs pills v" data-d="1.0" style="left:470px;top:700px;width:1370px"><span class="pill">Identify as IE 11, Chrome 49, Firefox 52, Safari or mobile</span><span class="pill">prompt() and showModalDialog()</span><span class="pill">attachEvent &amp; ActiveXObject("XMLHTTP")</span><span class="pill">Backspace goes back</span><span class="pill">Continue past old certificates</span></div>
+  </section>
+
+  <!-- 08 Network -->
+  <section class="scene ch" id="network">
+    <img class="abs win v" data-d="0.45" src="assets/03-network.png" alt="" style="left:446px;top:318px;width:960px" />
+    <img class="abs card v" data-d="0.9" src="assets/hi-network.png" alt="" style="left:1420px;top:330px;width:420px" />
+  </section>
+
+  <!-- 09 AI explanations -->
+  <section class="scene ch" id="aiexplain">
+    <div class="step on v" data-d="0.5" style="left:470px;top:400px"><div class="n">1</div><div><div class="t">Click Explain</div><div class="d">on any console error or failed request.</div></div></div>
+    <div class="step on v" data-d="0.8" style="left:470px;top:540px"><div class="n">2</div><div><div class="t">AI reads the evidence</div><div class="d">The message, the stack, and the code around the error.</div></div></div>
+    <div class="step on v" data-d="1.1" style="left:470px;top:680px"><div class="n">3</div><div><div class="t">Get the fix</div><div class="d">The likely cause and the change to make — then ask a follow-up.</div></div></div>
+    <img class="abs card v" id="ai-box" data-d="0.6" src="assets/hi-ai-box.png" alt="" style="left:1180px;top:330px;width:640px" />
+  </section>
+
+  <!-- 10 API tester -->
+  <section class="scene ch" id="api">
+    <img class="abs win v" data-d="0.45" src="assets/w-api.png" alt="" style="left:446px;top:318px;width:1000px" />
+    <div class="abs pills v" data-d="1.0" style="left:1480px;top:380px;width:380px;flex-direction:column;align-items:flex-start"><span class="pill">GET · POST · PUT · PATCH · DELETE</span><span class="pill">Params, headers, JSON bodies</span><span class="pill">Import cURL</span><span class="pill">Request history</span><span class="pill">No CORS limits</span></div>
+  </section>
+
+  <!-- 11 React & compare -->
+  <section class="scene ch" id="inspect">
+    <img class="abs win v" data-d="0.45" src="assets/05-react.png" alt="" style="left:446px;top:360px;width:700px" />
+    <img class="abs win v" data-d="0.7" src="assets/07-compare.png" alt="" style="left:1150px;top:360px;width:700px" />
+    <div class="abs sub v" data-d="1.1" style="left:470px;top:860px;width:650px;font-size:23px;text-align:center"><b style="color:var(--ink)">React components, inspected.</b><br>Props, state and hooks, highlighted on the page.</div>
+    <div class="abs sub v" data-d="1.3" style="left:1174px;top:860px;width:650px;font-size:23px;text-align:center"><b style="color:var(--ink)">Environments, compared.</b><br>Side by side, slider, overlay or pixel diff.</div>
+  </section>
+
+  <!-- 12 Workspace -->
+  <section class="scene ch" id="workspace">
+    <img class="abs win v" data-d="0.45" src="assets/w-workspace.png" alt="" style="left:446px;top:318px;width:1000px" />
+    <div class="abs pills v" data-d="1.0" style="left:1480px;top:380px;width:380px;flex-direction:column;align-items:flex-start"><span class="pill">Live reload</span><span class="pill">Edit and save files</span><span class="pill">Run npm scripts</span><span class="pill">Open dev-server URLs</span></div>
+  </section>
+
+  <!-- 13 Test Lab -->
+  <section class="scene ch" id="testlab">
+    <img class="abs card tl" data-from="0.3" data-to="2.8" src="assets/tl-hi-recording.png" alt="" style="left:470px;top:330px;width:560px" />
+    <img class="abs card tl" data-from="2.8" data-to="5.4" src="assets/tl-hi-suite.png" alt="" style="left:470px;top:330px;width:560px" />
+    <img class="abs card tl" data-from="5.4" data-to="8.0" src="assets/tl-hi-run2-suite.png" alt="" style="left:470px;top:330px;width:560px" />
+    <img class="abs win tl" data-from="8.0" data-to="10.2" src="assets/tl-07-report.png" alt="" style="left:446px;top:330px;width:640px" />
+    <img class="abs card tl" data-from="10.2" data-to="12.6" src="assets/tl-vis-diff.jpg" alt="" style="left:470px;top:380px;width:600px" />
+    <div class="step tls" data-i="0" style="left:1170px;top:360px"><div class="n">1</div><div><div class="t">Record</div><div class="d">Dev mode captures each click, keystroke and response.</div></div></div>
+    <div class="step tls" data-i="1" style="left:1170px;top:500px"><div class="n">2</div><div><div class="t">Generate</div><div class="d">AI writes regression tests and unit tests for your code.</div></div></div>
+    <div class="step tls" data-i="2" style="left:1170px;top:640px"><div class="n">3</div><div><div class="t">Run</div><div class="d">A real browser window, real input, in seconds.</div></div></div>
+    <div class="step tls" data-i="3" style="left:1170px;top:780px"><div class="n">4</div><div><div class="t">Report &amp; compare</div><div class="d">What broke since last time, down to the pixel. Export to Playwright and Vitest.</div></div></div>
+  </section>
+
+  <!-- 14 Devices -->
+  <section class="scene ch" id="devices">
+    <div class="abs v" id="dv-row" data-d="0.45" style="left:0;top:0;width:1920px;height:1080px"></div>
+    <div class="abs pills v" data-d="1.4" style="left:470px;top:905px;width:1370px"><span class="pill">Layout checks per device</span><span class="pill">Tap targets &amp; contrast</span><span class="pill">Scroll one, they all follow</span><span class="pill"><b>AI design review</b></span></div>
+  </section>
+
+  <!-- 15 SEO -->
+  <section class="scene ch" id="seo">
+    <img class="abs card v" data-d="0.45" src="assets/seo-hi-score.png" alt="" style="left:470px;top:340px;width:640px;background:#1d1e22" />
+    <div class="abs card v" data-d="0.75" style="left:470px;top:650px;width:640px;height:300px;background:#1d1e22"><img src="assets/seo-hi-previews.png" alt="" /></div>
+    <div class="abs card v" id="seo-ai" data-d="1.0" style="left:1170px;top:340px;width:640px;height:610px;background:#1d1e22"><img src="assets/seo-hi-ai.png" alt="" /></div>
+  </section>
+
+  <!-- 16 Any model -->
+  <section class="scene ch" id="models">
+    <img class="abs card v" data-d="0.45" src="assets/c-set-ai.png" alt="" style="left:470px;top:350px;width:900px" />
+    <div class="abs pills v" data-d="0.9" style="left:1420px;top:350px;width:420px"><span class="pill">Claude</span><span class="pill">OpenAI</span><span class="pill">Gemini</span><span class="pill">Groq</span><span class="pill">OpenRouter</span><span class="pill">Mistral</span><span class="pill">DeepSeek</span><span class="pill"><b>Ollama</b> · local</span><span class="pill"><b>LM Studio</b> · local</span><span class="pill">Any OpenAI-compatible server</span></div>
+    <div class="abs sub v" data-d="1.4" style="left:470px;top:800px;width:900px;font-size:23px">Your API key stays on this device and only goes to the provider you choose.</div>
+  </section>
+
+  <!-- 17 Themes -->
+  <section class="scene ch" id="themes">
+    <div class="abs v" id="th-frame" data-d="0.4" style="left:446px;top:318px;width:1000px;height:693px">
+      <img src="assets/01-home.png" alt="" style="position:absolute;left:0;top:0;width:1000px" />
+      <img id="th-dark" src="assets/11-home-dark.png" alt="" style="position:absolute;left:0;top:0;width:1000px" />
+    </div>
+    <div class="abs pills v" data-d="0.9" style="left:1480px;top:380px;width:360px;flex-direction:column;align-items:flex-start"><span class="pill">System</span><span class="pill">Light</span><span class="pill">Dark</span></div>
+  </section>
+
+  <!-- 18 Platforms -->
+  <section class="scene ch" id="platforms">
+    <img class="abs v" data-d="0.4" src="assets/i-icon.png" alt="" style="left:470px;top:380px;width:230px" />
+    <img class="abs card v" data-d="0.7" src="assets/i-dmg.png" alt="" style="left:750px;top:370px;width:540px" />
+    <img class="abs card v" data-d="0.95" src="assets/i-nsis.png" alt="" style="left:1330px;top:370px;width:200px" />
+    <div class="abs card v" data-d="1.2" style="left:1580px;top:370px;width:280px;height:383px;background:#16171b;color:#e5e5ea;font-family:var(--mono);font-size:13px;line-height:1.9;padding:22px 20px;white-space:nowrap">
+      <div style="color:#8e8e93">$ ls dist/</div><div>Cove-1.0.0.AppImage</div><div>Cove-1.0.0-arm64.AppImage</div><div>cove-browser_1.0.0_amd64.deb</div><div>cove-browser_1.0.0_arm64.deb</div><div style="color:#8e8e93;margin-top:10px">$ ./Cove-1.0.0.AppImage</div><div style="color:var(--accent)">▍</div>
+    </div>
+    <div class="abs sub v" data-d="1.4" style="left:750px;top:790px;width:540px;font-size:21px;text-align:center"><b style="color:var(--ink)">macOS</b> · Apple silicon &amp; Intel</div>
+    <div class="abs sub v" data-d="1.5" style="left:1290px;top:790px;width:280px;font-size:21px;text-align:center"><b style="color:var(--ink)">Windows</b> · x64 &amp; ARM64</div>
+    <div class="abs sub v" data-d="1.6" style="left:1580px;top:790px;width:280px;font-size:21px;text-align:center"><b style="color:var(--ink)">Linux</b> · AppImage &amp; .deb</div>
+  </section>
+
+  <!-- Outro -->
+  <section class="scene" id="outro">
+    <img class="abs" id="o-logo" src="assets/logo.svg" alt="" style="left:880px;top:260px;width:160px;height:160px" />
+    <div class="abs head" id="o-name" style="left:0;width:1920px;top:450px;text-align:center;font-size:150px;letter-spacing:-0.055em"><span class="line"><span>Cove</span></span></div>
+    <div class="abs sub" id="o-free" style="left:0;width:1920px;top:660px;text-align:center;font-size:30px">Free for Windows, macOS and Linux.</div>
+    <div class="abs" id="o-url" style="left:0;width:1920px;top:720px;text-align:center;font-family:Inter;font-size:30px;font-weight:650;color:var(--ink)">getconvertor.com</div>
+  </section>
+
+  <div id="fade"></div>
+</div>
+
+<script src="timeline.js"></script>
+<script>
+  let TL = null, BAR = 2.4, CH = [];
+  const S = {};
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const E = {
+    lin: (x) => x,
+    out: (x) => 1 - (1 - x) ** 3,
+    out4: (x) => 1 - (1 - x) ** 4,
+    expo: (x) => (x >= 1 ? 1 : 1 - 2 ** (-10 * x)),
+    inOut: (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2),
+    inOutQ: (x) => (x < 0.5 ? 8 * x ** 4 : 1 - (-2 * x + 2) ** 4 / 2),
+    in: (x) => x ** 3,
+  };
+  const P = (t, a, b, e = E.out4) => e(clamp((t - a) / (b - a)));
+  const $ = (id) => document.getElementById(id);
+  function pose(el, { x = 0, y = 0, s = 1, o = 1, blur = 0 } = {}) {
+    el.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${s})`;
+    el.style.opacity = o;
+    el.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : '';
+  }
+  function lines(el, t, start, { step = 0.12, dur = 0.95 } = {}) {
+    el.querySelectorAll('.line > span').forEach((span, i) => {
+      const k = P(t, start + i * step, start + i * step + dur, E.expo);
+      span.style.transform = `translate3d(0, ${lerp(110, 0, k)}%, 0)`;
+      span.style.opacity = clamp(k * 4);
+    });
+  }
+  const fadeIn = (el, t, a, d = 0.9, rise = 24) => { const k = P(t, a, a + d, E.out4); pose(el, { y: lerp(rise, 0, k), o: k }); return k; };
+
+  // Device row for the Devices chapter (real per-device renders from the Devices view).
+  const DEVICES = [
+    { id: 'iphone', name: 'iPhone 16', w: 393, h: 852, kind: 'phone', src: 'assets/dv-fixed-iphone.jpg', cssW: 393 },
+    { id: 'android', name: 'Pixel 9', w: 412, h: 923, kind: 'phone', src: 'assets/dv-fixed-android.jpg', cssW: 412 },
+    { id: 'ipad', name: 'iPad Air', w: 820, h: 1180, kind: 'tablet', src: 'assets/dv-fixed-ipad.jpg', cssW: 820 },
+    { id: 'desktop', name: 'Desktop', w: 1920, h: 1080, kind: 'desktop', src: 'assets/dv-fixed-desktop.jpg', cssW: 1905 },
+  ];
+  const DEV_H = 400;
+
+  function init(timeline) {
+    TL = timeline;
+    BAR = (60 / TL.bpm) * TL.beatsPerBar;
+    for (const s of TL.scenes) S[s.id] = { a: s.bar * BAR, b: (s.bar + s.bars) * BAR, ...s };
+    CH = TL.scenes.filter((s) => s.title);
+    // chapter headers
+    CH.forEach((c, i) => {
+      const sec = $(c.id);
+      sec.insertAdjacentHTML('afterbegin', `<div class="abs num hdr" style="left:470px;top:112px">${String(i + 1).padStart(2, '0')} / ${CH.length}</div>
+        <div class="abs head hdr-h" style="left:470px;top:142px"><span class="line"><span>${c.head}</span></span></div>
+        <div class="abs sub hdr-s" style="left:470px;top:240px">${c.sub}</div>`);
+    });
+    // rail
+    $('rail').innerHTML = `<div class="cap">A TOUR OF COVE</div><div class="bar" id="rail-bar"></div>` + CH.map((c, i) => `<div class="it" id="ri-${i}"><i>${String(i + 1).padStart(2, '0')}</i>${c.title}</div>`).join('');
+    // device frames
+    const row = $('dv-row');
+    const bez = { phone: 9, tablet: 12, desktop: 12 };
+    const widths = DEVICES.map((d) => Math.round((d.w / d.h) * DEV_H) + bez[d.kind] * 2);
+    const gap = 34;
+    let x = 470 + Math.round((1370 - widths.reduce((a, b) => a + b, 0) - gap * (DEVICES.length - 1)) / 2);
+    DEVICES.forEach((d, i) => {
+      const b = bez[d.kind], sw = widths[i] - b * 2;
+      const top = 860 - DEV_H - b * 2 - (d.kind === 'desktop' ? 56 : 0);
+      const radius = d.kind === 'phone' ? 32 : d.kind === 'tablet' ? 22 : 10;
+      row.insertAdjacentHTML('beforeend', `<div class="frame" id="dv-${d.id}" style="left:${x}px;top:${top}px;width:${widths[i]}px;height:${DEV_H + b * 2}px;border-radius:${radius}px">
+        <div class="scr" style="left:${b}px;top:${b}px;width:${sw}px;height:${DEV_H}px;border-radius:${Math.max(3, radius - b)}px"><img src="${d.src}" style="width:${sw * (d.cssW / d.w)}px" alt=""></div>
+        ${d.kind === 'desktop' ? `<div style="position:absolute;left:50%;top:${DEV_H + b * 2}px;width:140px;height:56px;transform:translateX(-50%);background:linear-gradient(#cfcbc2,#a8a49b);clip-path:polygon(28% 0,72% 0,100% 100%,0 100%)"></div>` : ''}
+        ${d.kind === 'phone' ? '<div style="position:absolute;top:17px;left:50%;width:58px;height:16px;transform:translateX(-50%);border-radius:99px;background:#121214"></div>' : ''}</div>
+        <div class="abs" style="left:${x - 40}px;width:${widths[i] + 80}px;top:${top - 40}px;text-align:center;font-family:Inter;font-size:19px;color:var(--gray)"><b style="color:var(--ink)">${d.name}</b></div>`);
+      d.sw = sw;
+      x += widths[i] + gap;
+    });
+    fit();
+    renderFrame(0);
+  }
+  function fit() { const k = Math.min(innerWidth / 1920, innerHeight / 1080); $('stage').style.transform = `scale(${k})`; }
+  addEventListener('resize', fit);
+
+  function vis(id, t, fin = 0.35, fout = 0.35) {
+    const { a, b } = S[id];
+    const o = clamp(Math.min((t - a) / fin, (b - t) / fout));
+    const el = $(id);
+    el.style.opacity = o;
+    el.style.visibility = o > 0.001 ? 'visible' : 'hidden';
+    return o > 0.001;
+  }
+
+  // Generic chapter choreography: header lines, then each .v element on its own delay.
+  function chapter(id, t) {
+    const { a, b } = S[id];
+    const sec = $(id);
+    const k = P(t, a, a + 0.9, E.expo);
+    pose(sec.querySelector('.hdr'), { y: lerp(16, 0, k), o: k });
+    lines(sec.querySelector('.hdr-h'), t, a + 0.08);
+    fadeIn(sec.querySelector('.hdr-s'), t, a + 0.35, 0.9, 16);
+    const out = P(t, b - 0.45, b, E.in);
+    sec.querySelectorAll('.v').forEach((el) => {
+      const d = Number(el.dataset.d || 0.5);
+      const ki = P(t, a + d, a + d + 0.9, E.expo);
+      const drift = P(t, a + d + 0.9, b, E.lin);
+      if (el.classList.contains('co')) {
+        el.style.opacity = clamp(ki * 3) * (1 - out);
+        const ln = el.querySelector('.ln');
+        if (ln) ln.style.transform = `scaleY(${P(t, a + d, a + d + 0.6, E.out)})`;
+        const lb = el.querySelector('.lb');
+        if (lb) lb.style.opacity = P(t, a + d + 0.35, a + d + 0.8);
+        return;
+      }
+      pose(el, { y: lerp(46, 0, ki) - drift * 10 - out * 24, o: clamp(ki * 1.6) * (1 - out) });
+    });
+  }
+
+  function renderFrame(t) {
+    // Intro
+    if (vis('intro', t, 0.001, 0.45)) {
+      const a = S.intro.a;
+      const k = P(t, a + 0.3, a + 1.6, E.expo);
+      pose($('i-logo'), { y: lerp(26, 0, k), s: lerp(0.84, 1, k), o: P(t, a + 0.3, a + 1.0), blur: lerp(10, 0, k) });
+      lines($('i-name'), t, a + 0.9, { dur: 1.1 });
+      fadeIn($('i-sub'), t, a + 1.9, 1.0, 14);
+    }
+    // Rail + rule
+    const railOn = Math.min(P(t, S.browsing.a - 0.5, S.browsing.a + 0.4, E.inOut), 1 - P(t, S.outro.a - 0.6, S.outro.a, E.inOut));
+    $('rail').style.opacity = railOn; $('rule').style.opacity = railOn;
+    $('rail').style.transform = `translate3d(${lerp(-30, 0, railOn)}px, 0, 0)`;
+    let cur = -1;
+    CH.forEach((c, i) => { if (t >= S[c.id].a) cur = i; });
+    CH.forEach((c, i) => { const el = $(`ri-${i}`); el.className = `it${i === cur ? ' on' : i < cur ? ' done' : ''}`; });
+    if (cur >= 0) {
+      const c = S[CH[cur].id];
+      const prevY = cur > 0 ? (cur - 1) * 40 : 0;
+      const k = P(t, c.a, c.a + 0.5, E.inOutQ);
+      $('rail-bar').style.top = `${37 + lerp(prevY, cur * 40, cur > 0 ? k : 1) + 6}px`;
+    }
+
+    // Chapters
+    for (const c of CH) {
+      if (!vis(c.id, t, 0.3, 0.35)) continue;
+      chapter(c.id, t);
+      const { a, b } = S[c.id];
+      if (c.id === 'aiexplain') $('ai-box').style.clipPath = `inset(0 0 ${lerp(60, 0, P(t, a + 0.8, a + 3.6, E.out))}% 0 round 16px)`;
+      if (c.id === 'seo') $('seo-ai').style.clipPath = `inset(0 0 ${lerp(80, 0, P(t, a + 1.2, a + 5.6, E.out))}% 0 round 16px)`;
+      if (c.id === 'themes') $('th-dark').style.clipPath = `inset(0 ${lerp(100, 0, P(t, a + 1.3, a + 3.0, E.inOutQ))}% 0 0)`;
+      if (c.id === 'devices') {
+        const scroll = P(t, a + 1.6, b - 0.8, E.inOutQ);
+        DEVICES.forEach((d) => {
+          const img = $(`dv-${d.id}`).querySelector('img');
+          if (!img.naturalWidth) return;
+          const pageH = img.naturalHeight * ((d.sw * (d.cssW / d.w)) / img.naturalWidth);
+          img.style.transform = `translate3d(0, ${-(pageH - DEV_H) * 0.32 * scroll}px, 0)`;
+        });
+      }
+      if (c.id === 'testlab') {
+        $('testlab').querySelectorAll('.tl').forEach((el) => {
+          const f = Number(el.dataset.from), to = Number(el.dataset.to);
+          const ki = P(t, a + f, a + f + 0.7, E.expo), ko = P(t, a + to - 0.35, a + to, E.in);
+          pose(el, { y: lerp(40, 0, ki) - ko * 20, o: clamp(ki * 1.6) * (1 - ko) });
+        });
+        const stepAt = [0.3, 2.8, 5.4, 8.0];
+        $('testlab').querySelectorAll('.tls').forEach((el) => {
+          const i = Number(el.dataset.i);
+          const ki = P(t, a + 0.4 + i * 0.15, a + 1.2 + i * 0.15, E.expo);
+          const out = P(t, b - 0.45, b, E.in);
+          pose(el, { y: lerp(30, 0, ki), o: clamp(ki * 1.6) * (1 - out) });
+          const active = t >= a + stepAt[i] && (i === 3 || t < a + stepAt[i + 1]);
+          el.classList.toggle('on', active);
+        });
+      }
+    }
+
+    // Outro
+    if (vis('outro', t, 0.4, 0.001)) {
+      const a = S.outro.a;
+      const k = P(t, a + 0.35, a + 1.6, E.expo);
+      pose($('o-logo'), { y: lerp(24, 0, k), s: lerp(0.84, 1, k), o: P(t, a + 0.35, a + 1.0), blur: lerp(10, 0, k) });
+      lines($('o-name'), t, a + 0.95, { dur: 1.1 });
+      fadeIn($('o-free'), t, a + 2.0, 1.0, 12);
+      fadeIn($('o-url'), t, a + 2.5, 1.0, 12);
+    }
+    $('fade').style.opacity = Math.max(1 - P(t, 0, 0.5, E.lin), P(t, TL.duration - 1.2, TL.duration - 0.1, E.inOut));
+  }
+
+  window.VIDEO = { init, renderFrame, get FPS() { return TL.fps; }, get DURATION() { return TL.duration; } };
+
+  if (!location.search.includes('render')) {
+    addEventListener('load', () => {
+      const tl = window.TIMELINE;
+      init(tl);
+      const audio = new Audio('soundtrack.wav');
+      let t0 = null;
+      const loop = (now) => { if (t0 == null) t0 = now; renderFrame(((now - t0) / 1000) % tl.duration); requestAnimationFrame(loop); };
+      document.addEventListener('click', () => { audio.currentTime = 0; t0 = null; audio.play(); });
+      requestAnimationFrame(loop);
+    });
+  }
+</script>
+</body>
+</html>

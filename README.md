@@ -144,6 +144,13 @@ In CI, add the same values as repository secrets. Also add `EVS_ACCOUNT_NAME` an
 
 ## Videos
 
+### Feature tour: “A tour of Cove” (new)
+
+`video/tour/cove-tour.mp4` is a 130-second, 1080p 60 fps walkthrough of every feature, in 18 numbered chapters. The style is editorial: warm paper, a chapter index rail, and callouts on real screenshots of the current browser. The chapters run from browsing, GetConvertor tools, extensions, protected streaming, private windows, performance and old-site compatibility, through the whole Developer Hub, Test Lab, Devices and SEO, to AI models, themes and installers for every platform. The soundtrack is original, 100 BPM in G major.
+
+- `video/tour/tour.html` is the storyboard, `timeline.js` holds the chapters and their copy, and `compose.js` is the music.
+- `npm run video:tour-music` writes `soundtrack.wav`. `npm run video:tour` renders the MP4 (about 40 minutes).
+
 ### TV spot: “Zero surprises.” (new)
 
 `video/ad/cove-tv-spot.mp4` is a 46-second, 1080p 60 fps commercial with fast, beat-cut editing. It uses bold color fields, big kinetic type, 3D device shots and an on-screen cursor that clicks through the product. The soundtrack is an original 120 BPM electronic track in F minor. Typing, glitches, clicks and passing-test ticks land on the picture's cues, and there's a beat of silence before the payoff.
@@ -156,7 +163,7 @@ In CI, add the same values as repository secrets. Also add `EVS_ACCOUNT_NAME` an
 `video/keynote2/cove-keynote-2.mp4` is a 105-second keynote-style film. It covers the browser and the Developer Hub, then moves to a dark chapter for web-app developers: Test Lab (Dev mode, AI-written tests, runs, the report, visual diffs and CI export), Devices and the SEO analyser. It closes with AI models, low-end devices and themes. The soundtrack moves up a whole step for that chapter.
 
 - Same pipeline as the first film: `video/keynote2/keynote.html`, `timeline.js` and `compose.js`. `npm run video:music2` writes the soundtrack and `npm run video:keynote2` renders it (about 30 minutes).
-- **About the AI output on screen:** the Test Lab, Devices and SEO screenshots in both new films come from the real UI, running against a demo app. The AI-written text in them (tests, summaries, the design review, SEO advice) came from a scripted stand-in model, not a real one. Before publishing, you may want to re-capture those screens with your own model connected.
+- **About the AI output on screen:** the Test Lab, Devices and SEO screenshots in the new films (keynote 2, the TV spot and the feature tour) come from the real UI, running against a demo app. The AI-written text in them (tests, summaries, the design review, SEO advice) came from a scripted stand-in model, not a real one. Before publishing, you may want to re-capture those screens with your own model connected.
 
 ### Keynote film (first version)
 
