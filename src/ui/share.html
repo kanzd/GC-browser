@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'" />
+<title>Share your screen</title>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; --accent: #e8590c; --line: color-mix(in srgb, CanvasText 14%, transparent); --muted: color-mix(in srgb, CanvasText 62%, transparent); }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; display: flex; flex-direction: column; background: Canvas; color: CanvasText; font-size: 13.5px; }
+  header { padding: 18px 22px 12px; }
+  h1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+  h1 b { font-weight: 600; color: var(--accent); }
+  .tabs { display: flex; gap: 4px; margin-top: 14px; padding: 3px; border-radius: 10px; background: color-mix(in srgb, CanvasText 6%, transparent); width: fit-content; }
+  .tabs button { height: 28px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+  .tabs button[aria-selected="true"] { background: Canvas; color: CanvasText; box-shadow: 0 1px 2px rgba(0,0,0,.12); font-weight: 600; }
+  main { flex: 1; overflow: auto; padding: 6px 22px 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+  .card { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .card:hover { border-color: color-mix(in srgb, CanvasText 30%, transparent); }
+  .card[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(232, 89, 12, .2); }
+  .thumb { aspect-ratio: 16 / 10; border-radius: 7px; background: color-mix(in srgb, CanvasText 7%, transparent) center / contain no-repeat; display: grid; place-items: center; color: var(--muted); font-size: 12px; }
+  .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px 2px; }
+  .empty { padding: 40px 0; text-align: center; color: var(--muted); }
+  footer { display: flex; align-items: center; gap: 8px; padding: 12px 22px 16px; border-top: 1px solid var(--line); }
+  footer label { display: flex; align-items: center; gap: 8px; margin-right: auto; color: var(--muted); }
+  footer label[hidden] { display: none; }
+  .spacer { margin-right: auto; }
+  .btn { height: 32px; padding: 0 16px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn:disabled { opacity: .45; cursor: default; }
+</style>
+</head>
+<body>
+  <header>
+    <h1 id="title">Choose what to share</h1>
+    <div class="tabs" role="tablist" id="tabs"></div>
+  </header>
+  <main><div class="grid" id="grid" role="radiogroup"></div></main>
+  <footer>
+    <label id="audio-row" hidden><input type="checkbox" id="audio" checked /> <span id="audio-label">Also share audio</span></label>
+    <span class="spacer" id="spacer"></span>
+    <button class="btn" id="cancel">Cancel</button>
+    <button class="btn primary" id="share" disabled>Share</button>
+  </footer>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let data = null; let kind = 'screen'; let selected = null;
+    const KINDS = [['screen', 'Entire screen'], ['window', 'Window'], ['tab', 'This tab']];
+
+    function render() {
+      $('tabs').replaceChildren(...KINDS.filter(([k]) => k === 'tab' ? !!data.tab : true).map(([k, label]) => {
+        const b = document.createElement('button');
+        b.textContent = label; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(k === kind));
+        b.onclick = () => { kind = k; selected = k === 'tab' ? { kind: 'tab' } : null; render(); };
+        return b;
+      }));
+      const list = kind === 'tab' ? [{ id: 'tab', kind: 'tab', name: data.tab.title, thumb: null }] : data.items.filter((i) => i.kind === kind);
+      if (!list.length) {
+        const p = document.createElement('p'); p.className = 'empty';
+        p.textContent = kind === 'window' ? 'No windows are available to share.' : 'No screens are available to share.';
+        $('grid').replaceChildren(p);
+      } else {
+        $('grid').replaceChildren(...list.map((i) => {
+          const b = document.createElement('button');
+          b.className = 'card'; b.setAttribute('role', 'radio');
+          b.setAttribute('aria-checked', String(!!selected && (selected.kind === 'tab' ? i.kind === 'tab' : selected.id === i.id)));
+          const t = document.createElement('div'); t.className = 'thumb';
+          if (i.thumb) t.style.backgroundImage = `url("${i.thumb}")`; else t.textContent = i.kind === 'tab' ? 'The page you are on' : '';
+          const n = document.createElement('div'); n.className = 'name'; n.textContent = i.name || 'Untitled'; n.title = i.name || '';
+          b.append(t, n);
+          b.onclick = () => { selected = i.kind === 'tab' ? { kind: 'tab' } : { kind: i.kind, id: i.id }; render(); };
+          b.ondblclick = () => { selected = i.kind === 'tab' ? { kind: 'tab' } : { kind: i.kind, id: i.id }; share(); };
+          return b;
+        }));
+      }
+      // Audio: a tab's own sound on every system; the whole computer's sound on Windows.
+      const audioOk = data.audio && (kind === 'tab' || (data.systemAudio && kind === 'screen'));
+      $('audio-row').hidden = !audioOk;
+      $('spacer').hidden = audioOk;
+      $('audio-label').textContent = kind === 'tab' ? 'Also share tab audio' : 'Also share system audio';
+      $('share').disabled = !selected;
+    }
+
+    function share() {
+      if (!selected) return;
+      shareApi.done({ ...selected, audio: !$('audio-row').hidden && $('audio').checked });
+    }
+
+    shareApi.onInit((d) => {
+      data = d;
+      $('title').replaceChildren('Choose what to share', ...(d.host ? [' with ', Object.assign(document.createElement('b'), { textContent: d.host })] : []));
+      kind = d.items.some((i) => i.kind === 'screen') ? 'screen' : d.items.length ? 'window' : 'tab';
+      const screens = d.items.filter((i) => i.kind === 'screen');
+      if (kind === 'screen' && screens.length === 1) selected = { kind: 'screen', id: screens[0].id };
+      if (kind === 'tab') selected = { kind: 'tab' };
+      render();
+      $('share').focus();
+    });
+    $('cancel').onclick = () => shareApi.done(null);
+    $('share').onclick = share;
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') shareApi.done(null); if (e.key === 'Enter' && selected) share(); });
+  </script>
+</body>
+</html>

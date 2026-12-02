@@ -19,6 +19,16 @@ Cove is built on [castLabs Electron for Content Security](https://github.com/cas
 - **Lazy restore:** after a restart, only the active tab loads; the rest load when you open them.
 - **Hardware acceleration** can be turned off for old graphics drivers.
 
+**Signing in and big sites**
+- **Google sign-in** (Gmail, YouTube, Drive, "Sign in with Google"). On Google's sign-in pages (`accounts.google.com`, `accounts.youtube.com`), Cove identifies as exactly what it is: Cove on Chromium, via Electron. It also runs none of its page patches there. Google refuses Electron-based browsers that claim to be Chrome, but accepts this. Everywhere else Cove keeps a plain Chrome identity, because many sites refuse "Electron". This applies to every route onto those pages: typed addresses, links, redirects, new tabs and pop-ups.
+- **Sign-in pop-ups** from Microsoft, Apple, GitHub and payment providers open as real pop-up windows. They stay linked to the page that opened them, and the title always shows the site's address.
+- **Site permissions** (camera, microphone, location, notifications) are asked once per site. Until you decide, sites see "ask", not "denied", so Meet, Gmail and maps know to ask. "Remember my decision" now survives a restart. To see or reset a site's decisions, click the icon left of the address and choose **Permissions**.
+- **Screen sharing** (Meet, Teams, Zoom, Slack) shows a picker for a whole screen, a window or the current tab. It can also share the tab's sound, or the computer's sound on Windows. On Linux Wayland, the desktop's own picker is used.
+- **Passkeys and security keys** open a Cove window with Cancel, and the site's time limit is honoured, so a passkey request no longer waits forever. USB security keys can be used there. On Windows, the Windows Hello window handles this instead.
+- **Password-protected sites and proxies** (intranets, routers, staging servers) get a sign-in dialog. It warns you when the connection isn't private.
+- **"Leave site?"** appears when a page with unsaved work is reloaded or navigated away from. Before, Cove silently stayed on the page.
+- **Google's one-tap sign-in (FedCM) and the Payment Request sheet are turned off.** They need Chrome's own windows, so in Electron requests would hang or fail. Without them, sites fall back to the Google sign-in pop-up and their own card form.
+
 **Older websites, extensions and browser features**
 - **Per-site Compatibility Mode** (click the icon left of the address) identifies the browser as IE 11, Chrome 49, Firefox 52, Safari or mobile. It sets both the HTTP header and `navigator.userAgent`. IE mode also adds `attachEvent`/`detachEvent` and `ActiveXObject("XMLHTTP")`.
 - **Removed web APIs restored:** `window.prompt()` (which Electron lacks) and `window.showModalDialog()` (removed from Chromium in 2015), including `dialogArguments` and `returnValue`.
@@ -203,12 +213,17 @@ On macOS, use Cmd in place of Ctrl.
 ## Project layout
 
 ```
-src/main/main.js            Windows, tabs, menus, downloads, permissions, DRM, session restore
+src/main/main.js            Windows, tabs, menus, downloads, DRM, session restore
+src/main/page-guards.js     Per-page identity (Google sign-in, Compatibility Mode) and "Leave site?"
+src/main/permissions.js     Site permission prompts, remembered decisions, "ask" states
+src/main/screen-share.js    Screen-sharing picker (UI in src/ui/share.html)
+src/main/http-auth.js       Sign-in dialog for HTTP authentication and proxies (UI in src/ui/login.html)
 src/main/extensions.js      Chrome extension APIs + Chrome Web Store installs
 src/main/apps.js            The GetConvertor tool catalogue (names, URLs, colors, icons)
 src/main/app-window.js      Standalone app window used by --cove-app
 src/main/perf.js            Low-end device detection, startup flags, sleeping-tab policy
-src/main/legacy.js          Compatibility Mode, prompt()/showModalDialog(), Backspace, certificate exceptions (+ legacy-preload.js)
+src/main/legacy.js          Compatibility Mode, Google sign-in identity, prompt()/showModalDialog(), Backspace,
+                            certificate exceptions, passkey window (+ legacy-preload.js: page shims)
 src/main/local-extensions.js  .crx/.zip/unpacked extension installs (incl. Manifest V2)
 src/main/devhub.js          Developer Hub backend: network/console capture, API client, React inspector, screenshots
 src/main/workspace.js       Local workspace server, file editing, npm scripts
@@ -236,7 +251,10 @@ To change branding, edit `src/main/constants.js` and the `build` section of `pac
 - **Manifest V2 extensions** load and run today, including background pages and content scripts. Chromium prints a deprecation warning for them, and a future engine update may remove MV2 support.
 - **Things old sites relied on that no browser engine can bring back:** Flash, Java applets, ActiveX controls (other than the XMLHTTP shim) and TLS 1.0/1.1.
 - **`showModalDialog()`** blocks the calling page, like it did in old browsers. If the dialog can't start within 5 seconds, the call returns `undefined` and the dialog opens as a normal window.
-- **Google sign-in** can block embedded browsers. Cove sends a standard Chrome user agent, which helps in most cases.
+- **Google sign-in depends on Google's policy.** Google decides on its own servers which browsers may sign in. Other Electron browsers reported in October and November 2026 that Google accepts an Electron browser presenting its real identity, and that's what Cove now does. Cove's side was tested locally, against a stand-in for Google's sign-in address. It wasn't tested against Google's live servers during development. If Google tightens the rule, sign-in may be refused again ("This browser or app may not be secure"). The lasting fix is to build Cove directly on Chromium, as Brave, Vivaldi and Edge are.
+- **Passkeys:** only USB security keys work (and Windows Hello on Windows). Passkeys saved on a phone or in a password manager, and Touch ID on macOS, need browser windows Electron doesn't provide. Sites offer another way to sign in.
+- **Closing a tab** doesn't ask "Leave site?"; only reloading or navigating away does.
+- **Session-level request rewriting isn't used** (`session.webRequest`): any listener there switches off `chrome.webRequest` for every extension, which would break ad blockers. Identity is set per page instead, so a link or form that leaves Google's sign-in page may send one request with Cove's own identity before switching back.
 - **Test Lab** records the top-level page only (not iframes). It doesn't record drag-and-drop, file uploads or hover-only menus. Unit tests need the app's modules served unbundled, for example by a dev server such as Vite or as plain scripts. For minified production bundles, export the suite and run Vitest against your source. Visual baselines are per machine, since fonts and GPU rendering differ. Generated tests are only as good as the model that wrote them, so review them before relying on them.
 - **Devices and SEO** see the page as this browser does. Devices emulates screen size, pixel density, touch and user agent in Chromium; it isn't a real iPhone or Safari. The SEO analyser checks up to 25 internal links per run and doesn't crawl the rest of the site.
 - **No built-in auto-update yet.** `electron-updater` can be added once release hosting is set up.

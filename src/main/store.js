@@ -21,6 +21,7 @@ const DEFAULTS = {
   // Compatibility
   backspaceBack: false, // legacy: Backspace navigates back
   siteCompat: {}, // host -> user-agent profile id (see legacy.js)
+  sitePermissions: {}, // `${origin}|${permission}` -> true (allow) / false (block), see permissions.js
   localExtensions: [], // [{ path, source: 'unpacked' | 'file' }] extensions not from the Web Store
   // AI assistant (API key is stored encrypted, see ai.js)
   ai: { provider: 'anthropic', baseUrl: '', model: '', apiKeyEnc: '' },

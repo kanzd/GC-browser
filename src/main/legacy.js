@@ -3,7 +3,7 @@
 // Backspace navigation, and per-session certificate exceptions.
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 
 // Cove's own pages (browser UI, dialogs, Developer Hub) never get legacy shims.
 const APP_FILES = pathToFileURL(path.join(__dirname, '..')).href;
@@ -22,11 +22,29 @@ const PROFILES = {
 
 let store = null;
 let deps = { goBack: () => {}, goForward: () => {} };
-const sessions = new Set();
 const certExceptions = new Set(); // hosts allowed despite certificate errors (this run only)
 const dialogs = new Map(); // dialog webContents id -> { args, returnValue, event }
 
 const hostOf = (url) => { try { return new URL(url).hostname.toLowerCase(); } catch { return ''; } };
+
+// Google's sign-in pages. Everywhere else Cove presents a plain Chrome user agent
+// (main.js), because many sites refuse "Electron" ones. Google refuses sign-in from
+// Electron-based browsers that claim to be Chrome ("This browser or app may not be
+// secure"): Electron's Chromium can't send everything real Chrome does, so the claim
+// doesn't add up. Cove's real identity (Cove on Chromium, via Electron) is accepted,
+// so these pages get exactly that (page-guards.js), and no page patches (see
+// legacy:site-info).
+const SIGNIN_HOSTS = new Set(['accounts.google.com', 'accounts.youtube.com']);
+let nativeUA = null; // Electron's default user agent, before main.js cleans it
+const isSigninUrl = (url) => /^https:/i.test(url) && SIGNIN_HOSTS.has(hostOf(url));
+
+// The user agent a URL should get, or null for Cove's normal one. Sign-in pages come
+// first: a compatibility profile set on google.com must not break signing in.
+function userAgentFor(url) {
+  if (nativeUA && isSigninUrl(url)) return nativeUA;
+  const id = profileFor(hostOf(url));
+  return id ? PROFILES[id].ua : null;
+}
 
 // Which compat profile applies to a host (exact host or a parent domain).
 function profileFor(host) {
@@ -36,21 +54,6 @@ function profileFor(host) {
     if (!h.includes('.')) break;
   }
   return null;
-}
-
-// Rewrite the User-Agent header only for requests to compat sites.
-function applyHeaderRules(ses) {
-  const hosts = Object.keys(store.get('siteCompat') || {});
-  if (!hosts.length) {
-    ses.webRequest.onBeforeSendHeaders(null);
-    return;
-  }
-  const urls = hosts.flatMap((h) => [`*://${h}/*`, `*://*.${h}/*`]);
-  ses.webRequest.onBeforeSendHeaders({ urls }, (details, cb) => {
-    const id = profileFor(hostOf(details.url));
-    if (id) details.requestHeaders['User-Agent'] = PROFILES[id].ua;
-    cb({ requestHeaders: details.requestHeaders });
-  });
 }
 
 // --- prompt() ---------------------------------------------------------
@@ -104,18 +107,60 @@ function showModal(parent, url, args, features) {
 function setup(s, d = {}) {
   store = s;
   deps = { ...deps, ...d };
+  nativeUA = d.nativeUserAgent || null;
 
   ipcMain.on('legacy:site-info', (event, url) => {
-    if (String(url).startsWith(APP_FILES)) { event.returnValue = { off: true }; return; }
+    // Cove's own pages, and Google's sign-in pages (which must see an unmodified browser).
+    if (String(url).startsWith(APP_FILES) || isSigninUrl(String(url))) { event.returnValue = { off: true }; return; }
     const host = hostOf(url);
     const dlg = dialogs.get(event.sender.id);
     const isTop = !!event.senderFrame && !event.senderFrame.parent;
+    let origin = '';
+    try { origin = event.senderFrame?.origin || new URL(url).origin; } catch { /* opaque */ }
     event.returnValue = {
       ie: profileFor(host) === 'ie11',
       backspace: !!store.get('backspaceBack') && isTop,
       isDialog: !!dlg && isTop,
       dialogArguments: dlg && isTop ? dlg.args : undefined,
+      perms: deps.permissionStates ? deps.permissionStates(event.sender.session, origin) : {},
+      passkeyUi: process.platform !== 'win32', // Windows shows its own passkey window
     };
+  });
+
+  // Permissions API: the current state of one permission for the calling frame.
+  ipcMain.handle('legacy:perm-state', (event, name) => {
+    let origin = '';
+    try { origin = event.senderFrame?.origin || ''; } catch { /* gone */ }
+    return deps.permissionStates ? deps.permissionStates(event.sender.session, origin)[name] || null : null;
+  });
+
+  // Passkey / security-key requests: Electron has no window for these, so a request
+  // would wait forever. Show one, with Cancel; the page closes it when it finishes.
+  const passkeyDialogs = new Map(); // `${webContents id}:${ticket}` -> AbortController
+  ipcMain.handle('legacy:passkey-start', async (event, ticket, kind) => {
+    const key = `${event.sender.id}:${ticket}`;
+    const ac = new AbortController();
+    passkeyDialogs.set(key, ac);
+    const parent = deps.windowFor?.(event.sender) || BrowserWindow.fromWebContents(event.sender);
+    const host = hostOf(event.senderFrame?.url || event.sender.getURL()) || 'This site';
+    const opts = {
+      type: 'info',
+      title: kind === 'create' ? 'Create a passkey' : 'Sign in with a passkey',
+      message: kind === 'create' ? `${host} wants to create a passkey or register a security key.` : `${host} wants you to use a passkey or security key.`,
+      detail: 'If you have a USB security key, insert it and touch it now.\n\n'
+        + 'Passkeys saved on your phone or in a password manager can\'t be used in Cove yet. Cancel, then choose another way to sign in.',
+      buttons: ['Cancel'], defaultId: 0, cancelId: 0, noLink: true, signal: ac.signal,
+    };
+    try {
+      await (parent ? dialog.showMessageBox(parent, opts) : dialog.showMessageBox(opts));
+    } catch { /* closed */ }
+    passkeyDialogs.delete(key);
+    return ac.signal.aborted ? 'done' : 'cancel';
+  });
+  ipcMain.on('legacy:passkey-end', (event, ticket) => {
+    const key = `${event.sender.id}:${ticket}`;
+    passkeyDialogs.get(key)?.abort();
+    passkeyDialogs.delete(key);
   });
 
   ipcMain.on('legacy:prompt', async (event, message, def) => {
@@ -143,21 +188,20 @@ function setup(s, d = {}) {
   app.on('certificate-error', (event, _wc, url, _error, _cert, callback) => {
     if (certExceptions.has(hostOf(url))) { event.preventDefault(); callback(true); } else callback(false);
   });
-
-  store.onChange((key) => { if (key === 'siteCompat') sessions.forEach(applyHeaderRules); });
 }
 
 module.exports = {
   PROFILES,
   setup,
-  // Register the legacy preload and header rules on a session (normal and private).
+  // Register the legacy preload on a session (normal and private). The per-site user
+  // agent is applied per page (page-guards.js), not with session.webRequest: any
+  // listener there turns off chrome.webRequest for extensions (ad blockers).
   attachSession(ses) {
-    sessions.add(ses);
     ses.registerPreloadScript({ id: 'cove-legacy', type: 'frame', filePath: PRELOAD });
-    applyHeaderRules(ses);
   },
   profileFor,
-  userAgentFor: (url) => { const id = profileFor(hostOf(url)); return id ? PROFILES[id].ua : null; },
+  userAgentFor,
+  isSigninUrl,
   setSiteProfile(host, id) {
     const map = { ...(store.get('siteCompat') || {}) };
     if (id && PROFILES[id]) map[host] = id; else delete map[host];

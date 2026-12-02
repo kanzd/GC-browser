@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'" />
+<title>Sign in</title>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; }
+  body { margin: 0; padding: 18px 20px; background: Canvas; color: CanvasText; font-size: 13.5px; }
+  h1 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+  p { margin: 0 0 4px; color: color-mix(in srgb, CanvasText 70%, transparent); overflow-wrap: anywhere; }
+  .warn { color: #c2410c; }
+  @media (prefers-color-scheme: dark) { .warn { color: #fb923c; } }
+  label { display: block; margin-top: 12px; font-weight: 500; }
+  input { width: 100%; box-sizing: border-box; height: 34px; margin-top: 5px; padding: 0 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); background: Field; color: FieldText; font: inherit; outline: 0; }
+  input:focus { border-color: #e8590c; box-shadow: 0 0 0 3px rgba(232, 89, 12, .18); }
+  .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  button { height: 32px; padding: 0 16px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  button.primary { background: #e8590c; border-color: #e8590c; color: #fff; font-weight: 600; }
+</style>
+</head>
+<body>
+  <h1>Sign in</h1>
+  <p id="who"></p>
+  <p id="warn" class="warn" hidden>Your connection to this site isn't private, so the password can be seen by others on the network.</p>
+  <form id="f">
+    <label>Username <input id="u" autocomplete="username" /></label>
+    <label>Password <input id="p" type="password" autocomplete="current-password" /></label>
+    <div class="row"><button type="button" id="cancel">Cancel</button><button class="primary">Sign in</button></div>
+  </form>
+  <script>
+    const q = new URLSearchParams(location.search);
+    const origin = q.get('origin') || '';
+    document.getElementById('who').textContent = q.get('proxy')
+      ? `The proxy ${origin} requires a username and password.`
+      : `${origin} requires a username and password.`;
+    document.getElementById('warn').hidden = !!q.get('secure') || !!q.get('proxy');
+    const u = document.getElementById('u'); const p = document.getElementById('p');
+    u.focus();
+    document.getElementById('f').addEventListener('submit', (e) => { e.preventDefault(); promptApi.done(JSON.stringify({ username: u.value, password: p.value })); });
+    document.getElementById('cancel').addEventListener('click', () => promptApi.done(null));
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') promptApi.done(null); });
+  </script>
+</body>
+</html>

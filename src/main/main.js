@@ -24,6 +24,10 @@ const workspace = require('./workspace');
 const localExt = require('./local-extensions');
 const testlab = require('./testlab');
 const devices = require('./devices');
+const permissions = require('./permissions');
+const screenShare = require('./screen-share');
+const httpAuth = require('./http-auth');
+const { trackSiteIdentity, confirmLeave } = require('./page-guards');
 const C = require('./constants');
 
 const {
@@ -46,10 +50,20 @@ protocol.registerSchemesAsPrivileged([
   { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
 
-// Present a plain Chrome user agent: many sites refuse "Electron" UAs.
+// Present a plain Chrome user agent: many sites refuse "Electron" UAs. Google's
+// sign-in pages get Cove's real one instead (NATIVE_UA, see legacy.js).
+const NATIVE_UA = app.userAgentFallback;
 app.userAgentFallback = app.userAgentFallback
   .replace(/\sElectron\/\S+/i, '')
   .replace(/\s(cove|convertium)\/\S+/i, '');
+
+// Web APIs Electron exposes but can't complete, because they need Chrome's own
+// windows: FedCM ("Sign in with Google" one-tap) and the Payment Request sheet.
+// Requests would hang or fail; without them, sites fall back the way they do in
+// other browsers (Google's sign-in pop-up, the site's own card form).
+app.commandLine.appendSwitch('disable-blink-features', 'FedCm');
+// (Merged with any earlier --disable-features: the last one given wins.)
+app.commandLine.appendSwitch('disable-features', [app.commandLine.getSwitchValue('disable-features'), 'WebPayments'].filter(Boolean).join(','));
 
 // The browser used to be called Convertium: move that profile to the new location once.
 function migrateLegacyProfile() {
@@ -184,24 +198,6 @@ function broadcastDownloads() {
   }
 }
 
-// ---------------------------------------------------------- permissions
-
-const AUTO_GRANT = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'window-management', 'mediaKeySystem']);
-const PERMISSION_LABEL = {
-  media: 'use your camera and/or microphone',
-  geolocation: 'know your location',
-  notifications: 'show notifications',
-  midi: 'use your MIDI devices',
-  midiSysex: 'get full control of your MIDI devices',
-  'clipboard-read': 'see text and images copied to the clipboard',
-  'display-capture': 'capture your screen',
-  openExternal: 'open an external application',
-  idleDetection: 'know when you are actively using this device',
-  'speaker-selection': 'choose audio output devices',
-  'storage-access': 'use cookies and site data in this context',
-  'top-level-storage-access': 'use cookies and site data',
-};
-
 const pageHooks = {
   get store() { return store; },
   brandUrl: BRAND_URL,
@@ -248,45 +244,21 @@ const pageHooks = {
   loadUnpackedExtension: () => localExt.loadUnpacked(session.defaultSession, BrowserWindow.getFocusedWindow()),
 };
 
+// The browser window a page belongs to: a tab's window, or a pop-up itself.
+function windowFor(wc) {
+  if (!wc || wc.isDestroyed()) return null;
+  const c = controllerFor(wc);
+  if (c && !c.win.isDestroyed()) return c.win;
+  const w = BrowserWindow.fromWebContents(wc);
+  return w && !w.isDestroyed() ? w : null;
+}
+
 function setupSession(ses, isPrivate) {
   registerProtocol(ses, isPrivate, pageHooks);
   legacy.attachSession(ses);
   if (!isPrivate) testlab.attachSession(ses); // Dev-mode recorder (idle unless a site is in Dev mode)
-  const decisions = new Map(); // `${origin}|${permission}` -> boolean
-
-  ses.setPermissionRequestHandler(async (wc, permission, callback, details) => {
-    if (AUTO_GRANT.has(permission)) return callback(true);
-    const url = details.requestingUrl || '';
-    if (url.startsWith('chrome-extension://')) return callback(true);
-    const origin = (() => { try { return new URL(url).origin; } catch { return url; } })();
-    if (origin.startsWith(`${SCHEME}://`)) return callback(false);
-    const key = `${origin}|${permission}`;
-    if (decisions.has(key)) return callback(decisions.get(key));
-    const win = BrowserWindow.fromWebContents(wc) || BrowserWindow.getFocusedWindow();
-    const what = PERMISSION_LABEL[permission] || `use "${permission}"`;
-    const extra = permission === 'openExternal' && details.externalURL ? `\n\n${details.externalURL}` : '';
-    const opts = {
-      type: 'question',
-      buttons: ['Allow', 'Block'],
-      defaultId: 1,
-      cancelId: 1,
-      title: APP_NAME,
-      message: `${hostOf(url)} wants to ${what}.${extra}`,
-      checkboxLabel: 'Remember my decision for this site',
-      checkboxChecked: true,
-      noLink: true,
-    };
-    const { response, checkboxChecked } = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
-    const allow = response === 0;
-    if (checkboxChecked) decisions.set(key, allow);
-    callback(allow);
-  });
-
-  ses.setPermissionCheckHandler((_wc, permission, requestingOrigin) => {
-    if (AUTO_GRANT.has(permission)) return true;
-    if ((requestingOrigin || '').startsWith('chrome-extension://')) return true;
-    return decisions.get(`${requestingOrigin}|${permission}`) === true;
-  });
+  permissions.attach(ses, { persist: !isPrivate, windowFor, displayCapture: (wc, details) => screenShare.consent(wc, details, windowFor) });
+  screenShare.attach(ses, { windowFor });
 
   ses.on('will-download', (_e, item) => {
     const savePath = uniquePath(app.getPath('downloads'), item.getFilename());
@@ -454,8 +426,10 @@ class BrowserWin {
     return tab.sleeping?.url || tab.pendingUrl || tab.view.webContents.getURL() || tab.url;
   }
 
-  newTab(url = NEWTAB_URL, { active = true, index, lazy = false } = {}) {
-    const view = new WebContentsView({
+  newTab(url = NEWTAB_URL, { active = true, index, lazy = false, adopt = null } = {}) {
+    // `adopt`: the options Chromium created for a page opened with window.open(); the
+    // new tab hosts that page so it keeps its link (window.opener) to the page that opened it.
+    const view = adopt ? new WebContentsView(adopt) : new WebContentsView({
       webPreferences: {
         session: this.session,
         contextIsolation: true,
@@ -480,7 +454,7 @@ class BrowserWin {
       tab.pendingUrl = toUrl(url);
       tab.loading = false;
       tab.title = displayUrl(tab.pendingUrl) ? hostOf(tab.pendingUrl) : 'New Tab';
-    } else {
+    } else if (!adopt) {
       wc.loadURL(toUrl(url));
     }
     if (active || !this.activeId) this.activate(tab.id);
@@ -537,10 +511,9 @@ class BrowserWin {
     wc.on('did-start-navigation', (details) => {
       if (!details.isMainFrame || details.isSameDocument) return;
       if (!details.url.startsWith(SLEEP_URL)) tab.favicon = null;
-      // Per-site compatibility mode: also make navigator.userAgent match.
-      const ua = legacy.userAgentFor(details.url);
-      if (ua || tab.uaOverride) { wc.setUserAgent(ua || app.userAgentFallback); tab.uaOverride = !!ua; }
     });
+    trackSiteIdentity(wc, legacy.userAgentFor);
+    confirmLeave(wc, windowFor);
     const onNav = (url) => {
       if (url.startsWith(SLEEP_URL)) return;
       tab.url = url;
@@ -583,8 +556,25 @@ class BrowserWin {
       this.sendState();
     });
 
+    // Pages opened with window.open() keep their link to the opener (window.opener /
+    // postMessage), which sign-in flows ("Sign in with Google", Microsoft, Apple, GitHub)
+    // and payment pop-ups depend on. A request for a sized window becomes a pop-up
+    // window, like in Chrome; everything else opens as a tab.
     wc.setWindowOpenHandler(({ url, disposition }) => {
-      if (url && url !== 'about:blank') this.newTab(url, { active: disposition !== 'background-tab' });
+      if (disposition === 'new-window') {
+        return {
+          action: 'allow',
+          createWindow: (options) => createPopup(options, {
+            minWidth: 320, minHeight: 240, backgroundColor: nativeTheme.shouldUseDarkColors ? '#1b1c20' : '#ffffff',
+          }),
+        };
+      }
+      if (disposition === 'foreground-tab' || disposition === 'background-tab' || disposition === 'default') {
+        return {
+          action: 'allow',
+          createWindow: (options) => this.newTab(url, { active: disposition !== 'background-tab', adopt: options }).view.webContents,
+        };
+      }
       return { action: 'deny' };
     });
 
@@ -967,6 +957,34 @@ function downloadsMenu(c) {
 
 const uiPrefs = () => ({ reduceMotion: !!store.get('reduceMotion') || perf.isEfficient() });
 
+// Pop-up windows opened by pages (sign-in, payment and share dialogs). The title
+// always shows the site's address, so you can see where you're signing in.
+// Cove creates pop-ups itself (rather than letting Electron do it) so they are wired
+// up before their first page starts loading.
+function createPopup(options, extra = {}) {
+  const popup = new BrowserWindow({ ...options, autoHideMenuBar: true, icon: ICON, ...extra });
+  wirePopup(popup);
+  return popup.webContents;
+}
+
+function wirePopup(popup) {
+  const wc = popup.webContents;
+  trackSiteIdentity(wc, legacy.userAgentFor);
+  confirmLeave(wc, windowFor);
+  const label = () => {
+    const host = hostOf(wc.getURL()) || 'about:blank';
+    const title = wc.getTitle();
+    popup.setTitle(title && title !== wc.getURL() ? `${host} — ${title}` : host);
+  };
+  wc.on('page-title-updated', (e) => { e.preventDefault(); label(); });
+  wc.on('did-navigate', label);
+  wc.setWindowOpenHandler(({ disposition }) => ({
+    action: 'allow',
+    createWindow: (options) => createPopup(options, disposition === 'new-window' ? {} : { width: 1100, height: 800 }),
+  }));
+  label();
+}
+
 // Site menu (click the icon left of the address): compatibility mode for old sites.
 function siteMenu(c) {
   const tab = c.active;
@@ -976,10 +994,22 @@ function siteMenu(c) {
   const host = legacy.hostOf(url);
   const current = legacy.profileFor(host);
   const setMode = (id) => { legacy.setSiteProfile(host, id); if (tab.sleeping || tab.pendingUrl) c.wakeTab(tab); else tab.view.webContents.reload(); };
+  const origin = new URL(url).origin;
+  const granted = permissions.list(c.session, origin);
   c.popup([
     { label: host, enabled: false },
     { label: url.startsWith('https:') ? 'Connection is secure' : 'Connection is not secure', enabled: false },
     { type: 'separator' },
+    {
+      label: 'Permissions',
+      submenu: granted.length
+        ? [
+          ...granted.map((g) => ({ label: `${g.name}: ${g.allow ? 'Allowed' : 'Blocked'}`, enabled: false })),
+          { type: 'separator' },
+          { label: 'Reset Permissions (ask again)', click: () => permissions.resetOrigin(c.session, origin) },
+        ]
+        : [{ label: 'This site hasn\'t asked for any permissions', enabled: false }],
+    },
     {
       label: 'Compatibility Mode (for older sites)',
       submenu: [
@@ -1329,10 +1359,15 @@ if (!app.requestSingleInstanceLock()) {
       if (key === 'theme') nativeTheme.themeSource = store.get('theme');
       if (key === 'reduceMotion') for (const c of controllers.values()) c.sendUi('ui:prefs', uiPrefs());
     });
+    permissions.init(store);
     legacy.setup(store, {
       goBack: (wc) => { if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack(); },
       goForward: (wc) => { if (wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward(); },
+      nativeUserAgent: NATIVE_UA,
+      permissionStates: (ses, origin) => permissions.states(ses, origin),
+      windowFor,
     });
+    httpAuth.setup({ windowFor });
     ai.init(store);
     testlab.init(store, {
       getTabs: () => [...controllers.values()].flatMap((c) => [...c.tabs.values()].map((t) => t.view.webContents)),
