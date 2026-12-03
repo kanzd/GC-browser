@@ -1,0 +1,67 @@
+<!-- Cove animated top bar -->
+<div id="cove-ribbon">
+  <a href="https://browsercove.com/" aria-label="Meet the Cove browser. Get Cove">
+    <svg viewBox="190 190 626 644" aria-hidden="true"><path pathLength="100" d="M739.4 594.8A242 242 0 1 1 633 302.4"/><circle cx="739.4" cy="429.2" r="64"/></svg>
+    <span class="lines" aria-hidden="true"><span>Meet the Cove browser</span><span>Sixteen tools built in</span><span>Free for Windows</span></span>
+    <b aria-hidden="true">Get Cove</b>
+  </a>
+  <button type="button" aria-label="Close">&times;</button>
+</div>
+<style>
+#cove-ribbon { all: initial; display: flex; align-items: center; box-sizing: border-box; width: 100%; height: 52px; padding: 0 8px 0 14px; overflow: hidden; background: linear-gradient(100deg, #ff9d3d, #ff6418 50%, #f2481c); color: #15110f; font: 600 16px/24px -apple-system, "SF Pro Text", "Inter Tight", Inter, "Segoe UI", Roboto, sans-serif; letter-spacing: -.015em; -webkit-font-smoothing: antialiased; }
+#cove-ribbon[hidden] { display: none; }
+#cove-ribbon a { all: unset; display: flex; flex: 1; align-items: center; justify-content: center; gap: 12px; min-width: 0; height: 100%; cursor: pointer; }
+#cove-ribbon span, #cove-ribbon b { all: unset; }
+#cove-ribbon svg { flex: none; width: 27px; height: 28px; overflow: visible; }
+#cove-ribbon path { fill: none; stroke: #fff; stroke-width: 136; stroke-dasharray: 100; }
+#cove-ribbon circle { fill: #fff; }
+#cove-ribbon .lines { display: grid; height: 24px; overflow: hidden; white-space: nowrap; }
+#cove-ribbon .lines span { grid-area: 1 / 1; transform: translateY(110%); }
+#cove-ribbon .lines span:first-child { transform: none; }
+#cove-ribbon b { flex: none; margin-left: 4px; padding: 5px 16px; border-radius: 99px; background: #fff; font-size: 14px; font-weight: 600; transition: background .25s, color .25s; }
+#cove-ribbon a:hover b { background: #15110f; color: #fff; }
+#cove-ribbon button { all: unset; flex: none; width: 36px; height: 36px; text-align: center; font-size: 22px; line-height: 36px; cursor: pointer; }
+#cove-ribbon a:focus-visible, #cove-ribbon button:focus-visible { outline: 2px solid #15110f; outline-offset: -4px; border-radius: 12px; }
+</style>
+<script>
+(function () {
+  var bar = document.getElementById('cove-ribbon');
+  var find = function (s) { return bar.querySelector(s); };
+  document.body.prepend(bar);
+  try { bar.hidden = localStorage.getItem('cove-ribbon') === 'closed'; } catch (e) {}
+  var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  find('button').onclick = function () {
+    try { localStorage.setItem('cove-ribbon', 'closed'); } catch (e) {}
+    if (calm) { bar.hidden = true; return; }
+    bar.animate({ height: ['52px', '0px'] }, { duration: 350, easing: 'ease-in-out' }).onfinish = function () { bar.hidden = true; };
+  };
+  if (bar.hidden || calm) return;
+  var smooth = 'cubic-bezier(.3, 0, .1, 1)';
+  var play = function (el, frames, delay, duration) {
+    return el.animate(frames, { delay: delay, duration: duration, easing: smooth, fill: 'backwards' });
+  };
+  // The bar opens, the ring draws itself and releases its dot.
+  play(bar, { height: ['0px', '52px'] }, 0, 600);
+  play(find('path'), { strokeDashoffset: [100, 0] }, 350, 800);
+  play(find('circle'), { opacity: [0, 1] }, 1050, 150);
+  // The dot flies across the bar and grows into the button.
+  var pill = find('b'), from = find('circle').getBoundingClientRect(), to = pill.getBoundingClientRect();
+  var start = 'translate(' + (from.left + from.width / 2 - to.left - to.width / 2) + 'px, ' + (from.top + from.height / 2 - to.top - to.height / 2) + 'px)';
+  play(pill, [
+    { transform: start, clipPath: 'circle(3px at 50% 50%)', color: 'transparent' },
+    { transform: 'none', clipPath: 'circle(5px at 50% 50%)', color: 'transparent', offset: .55 },
+    { transform: 'none', clipPath: 'circle(60px at 50% 50%)', color: '#15110f' }
+  ], 1200, 1100);
+  play(find('.lines'), { opacity: [0, 1], transform: ['translateX(-14px)', 'none'] }, 1350, 600);
+  // Each message rolls by once, then the first one stays.
+  var lines = bar.querySelectorAll('.lines span');
+  [1, 2, 0].forEach(function (next, i) {
+    setTimeout(function () {
+      var roll = { duration: 650, easing: smooth, fill: 'forwards' };
+      lines[(next + 2) % 3].animate({ transform: ['none', 'translateY(-110%)'] }, roll);
+      lines[next].animate({ transform: ['translateY(110%)', 'none'] }, roll);
+    }, 4600 + i * 2800);
+  });
+})();
+</script>
+<!-- End of Cove animated top bar -->

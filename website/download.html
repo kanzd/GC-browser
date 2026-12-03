@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download Cove</title>
+<meta name="description" content="Download Cove, a fast, private browser by GetConvertor.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="images/icon.png">
+<link rel="preload" href="fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+<style>
+.get { padding: clamp(32px, 4vw, 60px) var(--gutter) 48px; }
+.get > img { width: 104px; height: 104px; margin: 0 auto 18px; }
+.get .lead { margin-block: 16px 28px; }
+#panel { min-height: 116px; }
+#panel p { color: var(--soft); font-size: 16px; text-wrap: balance; }
+#panel .pill + p { margin-top: 14px; }
+.get .count { min-height: 24px; margin: 2px 0 22px; color: var(--soft); font-size: 16px; }
+.get .count[hidden] { display: block !important; visibility: hidden; }
+.stage { padding: 52px var(--gutter) 0; }
+.stage img { width: 100%; max-width: 1080px; height: auto; margin: 0 auto -9%; }
+.steps { padding: clamp(72px, 9vw, 130px) var(--gutter); }
+.steps ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; max-width: 1240px; margin: 48px auto 0; padding: 0; list-style: none; counter-reset: n; }
+.steps li { padding: 34px; border-radius: 28px; background: var(--ground); counter-increment: n; }
+.steps li::before { content: counter(n); display: block; margin-bottom: 36px; font-size: 56px; font-weight: 640; letter-spacing: -.04em; line-height: 1; color: #d2480b; }
+.steps p { margin-top: 8px; color: var(--soft); }
+@media (max-width: 800px) { .steps ol { grid-template-columns: 1fr; } .steps li::before { margin-bottom: 16px; } }
+</style>
+</head>
+<body>
+<nav class="nav">
+  <a class="name" href="index.html"><img src="images/icon.png" width="30" height="30" alt="">Cove</a>
+  <a class="minor" href="index.html#everyday">Features</a>
+  <a class="minor" href="index.html#tour">Tour</a>
+  <a class="minor" href="index.html#developers">Developers</a>
+</nav>
+<main>
+  <header class="get center">
+    <img src="images/icon.png" width="256" height="256" alt="">
+    <h1>Download Cove</h1>
+    <p class="lead">A fast, private browser by GetConvertor. Free.</p>
+    <div id="panel" aria-live="polite"><noscript>Turn on JavaScript to see the downloads.</noscript></div>
+    <p class="count" data-count hidden></p>
+    <div class="segments" id="platforms" role="group" aria-label="Choose a platform">
+      <button type="button" data-os="windows">Windows</button>
+      <button type="button" data-os="mac">macOS</button>
+      <button type="button" data-os="linux">Linux</button>
+    </div>
+  </header>
+  <div class="stage"><img src="images/home-light.webp" width="1408" height="976" alt="Cove’s new tab page, with a search box and sixteen tools"></div>
+  <section class="steps" id="steps" hidden>
+    <h2 class="center">Ready in a minute.</h2>
+    <ol>
+      <li><h3>Open the file</h3><p>You’ll find Cove Setup in your Downloads folder.</p></li>
+      <!-- Remove this step once the installers are code-signed. -->
+      <li><h3>Allow it to run</h3><p>If Windows says it protected your PC, choose “More info”, then “Run anyway”. Cove isn’t code-signed yet.</p></li>
+      <li><h3>Start browsing</h3><p>Follow the installer, then open Cove from your desktop.</p></li>
+    </ol>
+  </section>
+</main>
+<footer><span>Cove by GetConvertor</span><a href="https://getconvertor.com">getconvertor.com</a><a href="index.html">About Cove</a></footer>
+
+<script src="site.js"></script>
+<script>
+{
+  // ---- Update these for each release ------------------------------------
+  const VERSION = '1.0.0';
+  // Online, the installers sit in the same folder as this page.
+  // Opened straight from the project, they come from dist/.
+  const BASE = location.protocol === 'file:' ? '../dist/' : './';
+  // The first file is the main button; the rest are shown as links.
+  // Add the macOS and Linux files here once they are built.
+  const PLATFORMS = {
+    windows: {
+      name: 'Windows',
+      files: [
+        { file: `Cove Setup ${VERSION}.exe`, size: '242 MB' },
+        { file: `Cove ${VERSION}.exe`, size: '113 MB', label: 'Get the portable version' },
+      ],
+    },
+    mac: { name: 'macOS', files: [] },
+    linux: { name: 'Linux', files: [] },
+  };
+  // ------------------------------------------------------------------------
+
+  const detect = () => {
+    const ua = navigator.userAgent;
+    // iPads identify as Macs, but Macs have no touch screen.
+    if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'mobile';
+    if (/Windows/.test(ua)) return 'windows';
+    if (/Macintosh/.test(ua)) return 'mac';
+    if (/Linux|X11/.test(ua) && !/CrOS/.test(ua)) return 'linux';
+    return 'other';
+  };
+
+  const panel = document.getElementById('panel');
+  const buttons = document.querySelectorAll('#platforms button');
+  const add = (parent, tag, text, props = {}) => {
+    const el = Object.assign(document.createElement(tag), props);
+    el.textContent = text;
+    parent.append(el);
+    return el;
+  };
+
+  const show = (os) => {
+    for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.os === os));
+    document.getElementById('steps').hidden = os !== 'windows';
+    panel.replaceChildren();
+    const p = PLATFORMS[os];
+    if (!p) {
+      add(panel, 'p', os === 'mobile'
+        ? 'Cove is made for computers. Open this page on your PC to download it.'
+        : 'Choose your platform below to see its download.');
+      return;
+    }
+    if (!p.files.length) {
+      add(panel, 'p', `Cove for ${p.name} isn’t available yet.`);
+      return;
+    }
+    const href = (f) => BASE + encodeURIComponent(f.file);
+    const [main, ...others] = p.files;
+    add(panel, 'a', `Download for ${p.name}`, { className: 'pill', href: href(main), download: main.file });
+    const line = add(panel, 'p', `Version ${VERSION}, ${main.size}. `);
+    for (const f of others) {
+      add(line, 'a', f.label, { href: href(f), download: f.file });
+      line.append(` (${f.size})`);
+    }
+  };
+
+  for (const b of buttons) b.addEventListener('click', () => show(b.dataset.os));
+  show(detect());
+}
+</script>
+</body>
+</html>

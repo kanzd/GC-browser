@@ -1,0 +1,95 @@
+<!-- Cove sidebar -->
+<div id="cove-side">
+  <button class="tab" type="button" aria-expanded="false" aria-controls="cove-card" aria-label="Meet the Cove browser">
+    <svg viewBox="190 190 626 644" aria-hidden="true"><path pathLength="100" d="M739.4 594.8A242 242 0 1 1 633 302.4"/><circle cx="739.4" cy="429.2" r="64"/></svg>
+  </button>
+  <div id="cove-card" role="dialog" aria-label="Cove browser" hidden>
+    <div class="art" aria-hidden="true">
+      <div class="win">
+        <div class="bar"><i></i><i></i><i></i><u></u></div>
+        <div class="apps"><i style="background:#f43f5e"></i><i style="background:#fb923c"></i><i style="background:#eab308"></i><i style="background:#22c55e"></i><i style="background:#06b6d4"></i><i style="background:#3b82f6"></i><i style="background:#8b5cf6"></i><i style="background:#ec4899"></i></div>
+      </div>
+    </div>
+    <div class="text">
+      <strong>Meet Cove</strong>
+      <p>A fast, private browser with all sixteen of our tools on every new tab.</p>
+      <a href="https://browsercove.com/">Get Cove</a>
+      <small>Free for Windows</small>
+    </div>
+    <button class="close" type="button" aria-label="Close">&times;</button>
+  </div>
+</div>
+<style>
+#cove-side { all: initial; position: fixed; z-index: 99990; top: 50%; right: 0; color: #15110f; font: 400 16px/1.45 -apple-system, "SF Pro Text", "Inter Tight", Inter, "Segoe UI", Roboto, sans-serif; letter-spacing: -.01em; -webkit-font-smoothing: antialiased; }
+#cove-side div, #cove-side i, #cove-side u, #cove-side p, #cove-side a, #cove-side strong, #cove-side small, #cove-side button { all: unset; box-sizing: border-box; display: block; }
+#cove-side [hidden] { display: none; }
+#cove-side .tab { position: absolute; right: 0; top: -32px; display: grid; place-items: center; width: 54px; height: 64px; padding-right: 4px; border-radius: 20px 0 0 20px; background: linear-gradient(150deg, #ff9d3d, #ff6418 50%, #eb391d); box-shadow: 0 6px 20px rgba(80, 25, 5, .25); cursor: pointer; transition: width .35s cubic-bezier(.2, .9, .3, 1.3); }
+#cove-side .tab:hover { width: 66px; }
+#cove-side svg { width: 30px; height: 31px; overflow: visible; }
+#cove-side path { fill: none; stroke: #fff; stroke-width: 136; stroke-dasharray: 100; }
+#cove-side circle { fill: #fff; }
+#cove-side #cove-card { position: absolute; right: 16px; top: 0; width: min(320px, calc(100vw - 32px)); border-radius: 28px; background: #fff; box-shadow: 0 24px 70px rgba(30, 12, 4, .28); transform: translateY(-50%); overflow: hidden; }
+#cove-side #cove-card[hidden] { display: none; }
+#cove-side .art { height: 176px; padding: 30px 34px 0; background: linear-gradient(150deg, #ff9d3d, #ff6418 50%, #eb391d); overflow: hidden; }
+#cove-side .win { height: 170px; border-radius: 14px; background: #fff; box-shadow: 0 12px 30px rgba(90, 25, 0, .3); overflow: hidden; }
+#cove-side .bar { display: flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px; background: #efebe8; }
+#cove-side .bar i { width: 7px; height: 7px; border-radius: 50%; background: #c9c1bb; }
+#cove-side .bar u { flex: 1; height: 14px; margin-left: 7px; border-radius: 99px; background: #fff; }
+#cove-side .apps { display: grid; grid-template-columns: repeat(4, 34px); justify-content: center; gap: 14px; padding-top: 20px; }
+#cove-side .apps i { width: 34px; height: 34px; border-radius: 10px; }
+#cove-side .text { padding: 24px 26px 22px; text-align: center; }
+#cove-side strong { font-size: 30px; font-weight: 640; line-height: 1.1; letter-spacing: -.035em; }
+#cove-side p { margin: 8px 0 20px; color: #69625d; }
+#cove-side a { padding: 13px 0; border-radius: 99px; background: #15110f; color: #fff; font-weight: 600; cursor: pointer; transition: background .2s; }
+#cove-side a:hover { background: #453a34; }
+#cove-side small { margin-top: 10px; color: #69625d; font-size: 14px; }
+#cove-side .close { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border-radius: 50%; color: #15110f; font-size: 24px; line-height: 35px; text-align: center; cursor: pointer; }
+#cove-side .close:hover { background: rgba(255, 255, 255, .35); }
+#cove-side button:focus-visible, #cove-side a:focus-visible { outline: 3px solid #15110f; outline-offset: -5px; }
+#cove-side a:focus-visible { outline-color: #ff6418; }
+</style>
+<script>
+(function () {
+  var side = document.getElementById('cove-side');
+  var find = function (s) { return side.querySelector(s); };
+  var tab = find('.tab'), card = find('#cove-card');
+  var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var smooth = 'cubic-bezier(.3, 0, .1, 1)', spring = 'cubic-bezier(.2, .9, .3, 1.4)';
+  var play = function (el, frames, delay, duration, easing) {
+    if (calm) return null;
+    return el.animate(frames, { delay: delay, duration: duration, easing: easing || smooth, fill: 'backwards' });
+  };
+  document.body.append(side);
+  // The tab slides in, then the ring draws itself and releases its dot.
+  play(tab, { transform: ['translateX(100%)', 'none'] }, 900, 600);
+  play(find('path'), { strokeDashoffset: [100, 0] }, 1300, 800);
+  play(find('circle'), { opacity: [0, 1] }, 2000, 150);
+  // The card opens out of the tab.
+  var small = 'circle(0px at 100% 50%)', full = 'circle(150% at 100% 50%)';
+  tab.onclick = function () {
+    card.hidden = false;
+    tab.style.visibility = 'hidden';
+    tab.setAttribute('aria-expanded', 'true');
+    find('.close').focus({ preventScroll: true });
+    play(card, { clipPath: [small, full] }, 0, 600);
+    play(find('.win'), { transform: ['translateY(90px)', 'none'] }, 150, 700);
+    side.querySelectorAll('.apps i').forEach(function (app, i) {
+      play(app, { transform: ['scale(0)', 'none'] }, 450 + i * 55, 450, spring);
+    });
+  };
+  var close = function () {
+    var done = function () {
+      card.hidden = true;
+      tab.style.visibility = '';
+      tab.setAttribute('aria-expanded', 'false');
+      tab.focus({ preventScroll: true });
+    };
+    var out = play(card, { clipPath: [full, small] }, 0, 350);
+    if (out) out.onfinish = done;
+    else done();
+  };
+  find('.close').onclick = close;
+  side.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+})();
+</script>
+<!-- End of Cove sidebar -->
