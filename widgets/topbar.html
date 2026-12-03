@@ -1,67 +1,46 @@
 <!-- Cove animated top bar -->
-<div id="cove-ribbon">
-  <a href="https://browsercove.com/" aria-label="Meet the Cove browser. Get Cove">
-    <svg viewBox="190 190 626 644" aria-hidden="true"><path pathLength="100" d="M739.4 594.8A242 242 0 1 1 633 302.4"/><circle cx="739.4" cy="429.2" r="64"/></svg>
-    <span class="lines" aria-hidden="true"><span>Meet the Cove browser</span><span>Sixteen tools built in</span><span>Free for Windows</span></span>
-    <b aria-hidden="true">Get Cove</b>
+<!-- The styling sits on each element so speed plugins that delay CSS cannot break it. -->
+<div id="cove-ribbon" style="all:initial;display:flex;align-items:center;box-sizing:border-box;width:100%;height:52px;padding:0 8px 0 14px;overflow:hidden;background:#ff6418 0 0/220% 100%;box-shadow:0 0 0 100vmax #ff6418;clip-path:inset(0 -100vmax);color:#15110f;font:600 16px/24px -apple-system,'SF Pro Text','Inter Tight',Inter,'Segoe UI',Roboto,sans-serif;letter-spacing:-.015em">
+  <a href="https://browsercove.com/" aria-label="Cove, the browser for developers, by a developer. Get Cove" style="all:unset;box-sizing:border-box;display:block;display:flex;flex:1;align-items:center;justify-content:center;gap:12px;min-width:0;height:100%;cursor:pointer">
+    <svg viewBox="190 190 626 644" width="27" height="28" style="flex:none;width:27px;height:28px;overflow:visible" aria-hidden="true"><path d="M739.4 594.8A242 242 0 1 1 633 302.4" fill="none" stroke="#fff" stroke-width="136"/><circle cx="739.4" cy="429.2" r="64" fill="#fff"/></svg>
+    <span class="lines" aria-hidden="true" style="all:unset;box-sizing:border-box;display:block;height:24px;overflow:hidden;white-space:nowrap"><span class="roll" style="all:unset;box-sizing:border-box;display:block;"><span style="all:unset;box-sizing:border-box;display:block;">For developers, by a developer</span><span style="all:unset;box-sizing:border-box;display:block;">AI that explains your errors</span><span style="all:unset;box-sizing:border-box;display:block;">Test APIs beside your page</span><span style="all:unset;box-sizing:border-box;display:block;">Every screen, side by side</span><span style="all:unset;box-sizing:border-box;display:block;">For developers, by a developer</span></span></span>
+    <b aria-hidden="true" style="all:unset;box-sizing:border-box;display:block;flex:none;margin-left:4px;padding:5px 16px;border-radius:99px;background:#fff;font-size:14px">Get Cove</b>
   </a>
-  <button type="button" aria-label="Close">&times;</button>
+  <button type="button" aria-label="Close" style="all:unset;box-sizing:border-box;display:block;flex:none;width:36px;height:36px;font-size:22px;line-height:36px;text-align:center;cursor:pointer">&times;</button>
 </div>
 <style>
-#cove-ribbon { all: initial; display: flex; align-items: center; box-sizing: border-box; width: 100%; height: 52px; padding: 0 8px 0 14px; overflow: hidden; background: linear-gradient(100deg, #ff9d3d, #ff6418 50%, #f2481c); color: #15110f; font: 600 16px/24px -apple-system, "SF Pro Text", "Inter Tight", Inter, "Segoe UI", Roboto, sans-serif; letter-spacing: -.015em; -webkit-font-smoothing: antialiased; }
-#cove-ribbon[hidden] { display: none; }
-#cove-ribbon a { all: unset; display: flex; flex: 1; align-items: center; justify-content: center; gap: 12px; min-width: 0; height: 100%; cursor: pointer; }
-#cove-ribbon span, #cove-ribbon b { all: unset; }
-#cove-ribbon svg { flex: none; width: 27px; height: 28px; overflow: visible; }
-#cove-ribbon path { fill: none; stroke: #fff; stroke-width: 136; stroke-dasharray: 100; }
-#cove-ribbon circle { fill: #fff; }
-#cove-ribbon .lines { display: grid; height: 24px; overflow: hidden; white-space: nowrap; }
-#cove-ribbon .lines span { grid-area: 1 / 1; transform: translateY(110%); }
-#cove-ribbon .lines span:first-child { transform: none; }
-#cove-ribbon b { flex: none; margin-left: 4px; padding: 5px 16px; border-radius: 99px; background: #fff; font-size: 14px; font-weight: 600; transition: background .25s, color .25s; }
-#cove-ribbon a:hover b { background: #15110f; color: #fff; }
-#cove-ribbon button { all: unset; flex: none; width: 36px; height: 36px; text-align: center; font-size: 22px; line-height: 36px; cursor: pointer; }
-#cove-ribbon a:focus-visible, #cove-ribbon button:focus-visible { outline: 2px solid #15110f; outline-offset: -4px; border-radius: 12px; }
+#cove-ribbon { background-image: linear-gradient(100deg, #ff9d3d, #ff6418 35%, #f2481c 65%, #ff8a2b) !important; }
+#cove-ribbon a:hover b { background: #15110f !important; color: #fff !important; }
+#cove-ribbon a:focus-visible, #cove-ribbon button:focus-visible { outline: 2px solid #15110f !important; outline-offset: -4px !important; }
+@media (max-width: 480px) {
+  #cove-ribbon { padding: 0 2px 0 12px !important; font-size: 13px !important; }
+  #cove-ribbon a { gap: 8px !important; }
+  #cove-ribbon b { margin-left: 0 !important; padding: 5px 11px !important; font-size: 13px !important; }
+}
+@media (max-width: 385px) { #cove-ribbon svg { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  #cove-ribbon { animation: cove-drift 9s ease-in-out infinite alternate !important; }
+  #cove-ribbon circle { transform-origin: 512px 512px; animation: cove-orbit 4s cubic-bezier(.6, 0, .2, 1) infinite; }
+  #cove-ribbon .roll { animation: cove-roll 12s cubic-bezier(.5, 0, .1, 1) infinite !important; }
+  #cove-ribbon b { animation: cove-pulse 4s ease-out infinite !important; }
+  #cove-ribbon:hover, #cove-ribbon:hover *, #cove-ribbon:focus-within, #cove-ribbon:focus-within * { animation-play-state: paused !important; }
+}
+@keyframes cove-drift { to { background-position: 100% 0; } }
+@keyframes cove-orbit { 0%, 45% { transform: none; } 100% { transform: rotate(360deg); } }
+@keyframes cove-pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, .75); } 35%, 100% { box-shadow: 0 0 0 12px rgba(255, 255, 255, 0); } }
+@keyframes cove-roll { 0%, 20% { transform: translateY(0px); } 25%, 45% { transform: translateY(-24px); } 50%, 70% { transform: translateY(-48px); } 75%, 95% { transform: translateY(-72px); } 100% { transform: translateY(-96px); } }
 </style>
 <script>
 (function () {
   var bar = document.getElementById('cove-ribbon');
-  var find = function (s) { return bar.querySelector(s); };
   document.body.prepend(bar);
-  try { bar.hidden = localStorage.getItem('cove-ribbon') === 'closed'; } catch (e) {}
-  var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  find('button').onclick = function () {
-    try { localStorage.setItem('cove-ribbon', 'closed'); } catch (e) {}
-    if (calm) { bar.hidden = true; return; }
-    bar.animate({ height: ['52px', '0px'] }, { duration: 350, easing: 'ease-in-out' }).onfinish = function () { bar.hidden = true; };
+  // Stays closed until the visitor comes back another time.
+  var hide = function () { bar.style.display = 'none'; };
+  try { if (sessionStorage.getItem('cove-ribbon') === 'closed') hide(); } catch (e) {}
+  bar.querySelector('button').onclick = function () {
+    hide();
+    try { sessionStorage.setItem('cove-ribbon', 'closed'); } catch (e) {}
   };
-  if (bar.hidden || calm) return;
-  var smooth = 'cubic-bezier(.3, 0, .1, 1)';
-  var play = function (el, frames, delay, duration) {
-    return el.animate(frames, { delay: delay, duration: duration, easing: smooth, fill: 'backwards' });
-  };
-  // The bar opens, the ring draws itself and releases its dot.
-  play(bar, { height: ['0px', '52px'] }, 0, 600);
-  play(find('path'), { strokeDashoffset: [100, 0] }, 350, 800);
-  play(find('circle'), { opacity: [0, 1] }, 1050, 150);
-  // The dot flies across the bar and grows into the button.
-  var pill = find('b'), from = find('circle').getBoundingClientRect(), to = pill.getBoundingClientRect();
-  var start = 'translate(' + (from.left + from.width / 2 - to.left - to.width / 2) + 'px, ' + (from.top + from.height / 2 - to.top - to.height / 2) + 'px)';
-  play(pill, [
-    { transform: start, clipPath: 'circle(3px at 50% 50%)', color: 'transparent' },
-    { transform: 'none', clipPath: 'circle(5px at 50% 50%)', color: 'transparent', offset: .55 },
-    { transform: 'none', clipPath: 'circle(60px at 50% 50%)', color: '#15110f' }
-  ], 1200, 1100);
-  play(find('.lines'), { opacity: [0, 1], transform: ['translateX(-14px)', 'none'] }, 1350, 600);
-  // Each message rolls by once, then the first one stays.
-  var lines = bar.querySelectorAll('.lines span');
-  [1, 2, 0].forEach(function (next, i) {
-    setTimeout(function () {
-      var roll = { duration: 650, easing: smooth, fill: 'forwards' };
-      lines[(next + 2) % 3].animate({ transform: ['none', 'translateY(-110%)'] }, roll);
-      lines[next].animate({ transform: ['translateY(110%)', 'none'] }, roll);
-    }, 4600 + i * 2800);
-  });
 })();
 </script>
 <!-- End of Cove animated top bar -->
