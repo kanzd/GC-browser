@@ -54,9 +54,18 @@ jobs:
       - name: Package
         shell: bash
         run: |
+          # Missing secrets arrive as empty strings, which electron-builder can mistake for real values.
+          for v in WIN_CSC_LINK WIN_CSC_KEY_PASSWORD CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!v}" ]; then unset "$v"; fi
+          done
+          args="${{ matrix.args }}"
           # Don't let electron-builder pick up random keychain identities when no cert is configured.
           if [ -z "$CSC_LINK" ] && [ -z "$WIN_CSC_LINK" ]; then export CSC_IDENTITY_AUTO_DISCOVERY=false; fi
-          npx electron-builder ${{ matrix.args }} --publish never
+          # Apple Silicon refuses to run unsigned apps, so without a certificate sign ad hoc.
+          if [ "$args" = "--mac" ] && [ -z "$CSC_LINK" ]; then
+            args="$args -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false"
+          fi
+          npx electron-builder $args --publish never
         env:
           PYTHON: python
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}

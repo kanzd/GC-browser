@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download Cove</title>
+<meta name="description" content="Download Cove, a fast, private browser by GetConvertor.">
+<meta name="theme-color" content="#ff6418">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024'%3E%3Crect x='64' y='64' width='896' height='896' rx='210' fill='%23ff6418'/%3E%3Cpath d='M739.4 594.8A242 242 0 1 1 633 302.4' fill='none' stroke='%23fff' stroke-width='136'/%3E%3Ccircle cx='739.4' cy='429.2' r='63.9' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+  :root { --orange: #ff6418; --ink: #1f0d05; color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; min-height: 100dvh;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 6vw;
+    padding: 48px 7vw;
+    background: var(--orange); color: var(--ink);
+    font: 17px/1.5 system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, Ubuntu, sans-serif;
+  }
+  .mark { grid-column: 2; grid-row: 1; justify-self: center; width: min(100%, 72vh); height: auto; }
+  main { grid-column: 1; grid-row: 1; max-width: 480px; }
+  h1 { margin: 0; font-size: clamp(64px, 9vw, 128px); line-height: .95; letter-spacing: -.045em; font-weight: 750; }
+  .tagline { margin: 20px 0 36px; font-size: 22px; line-height: 1.35; }
+  #panel { min-height: 232px; }
+  #panel p { margin: 14px 0 0; }
+  .download {
+    display: inline-block; padding: 17px 28px; border-radius: 12px;
+    background: var(--ink); color: #fff; font-size: 19px; font-weight: 650; text-decoration: none;
+  }
+  .download:hover { background: #3a1a0c; }
+  a { color: inherit; text-underline-offset: 3px; }
+  a:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  .platforms { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+  .platforms button {
+    min-height: 44px; padding: 0 18px; border: 1.5px solid var(--ink); border-radius: 12px;
+    background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .platforms button:hover { background: rgba(31, 13, 5, .1); }
+  .platforms button[aria-pressed="true"] { background: #fff; border-color: #fff; }
+  @media (max-width: 760px) {
+    body { display: block; padding: 36px 24px; }
+    .mark { display: block; justify-self: start; width: 112px; margin-bottom: 32px; }
+    .tagline { font-size: 20px; margin-bottom: 28px; }
+  }
+</style>
+</head>
+<body>
+  <svg class="mark" viewBox="200 200 606 624" aria-hidden="true">
+    <path d="M739.4 594.8A242 242 0 1 1 633 302.4" fill="none" stroke="#fff" stroke-width="136"/>
+    <circle cx="739.4" cy="429.2" r="63.9" fill="#fff"/>
+  </svg>
+  <main>
+    <h1>Cove</h1>
+    <p class="tagline">A fast, private browser by GetConvertor.</p>
+    <div id="panel" aria-live="polite"><noscript>Turn on JavaScript to see the downloads.</noscript></div>
+    <div class="platforms" role="group" aria-label="Choose a platform">
+      <button type="button" data-os="windows">Windows</button>
+      <button type="button" data-os="mac">macOS</button>
+      <button type="button" data-os="linux">Linux</button>
+    </div>
+  </main>
+
+<script>
+  // ---- Update these for each release ------------------------------------
+  const VERSION = '1.0.0';
+  // Online, the installers sit in the same folder as this page.
+  // Opened straight from the project, they come from dist/.
+  const BASE = location.protocol === 'file:' ? '../dist/' : './';
+  // The first file is the main button; the rest are shown as links.
+  // Add the macOS and Linux files here once they are built.
+  const PLATFORMS = {
+    windows: {
+      name: 'Windows',
+      files: [
+        { file: `Cove Setup ${VERSION}.exe`, size: '242 MB' },
+        { file: `Cove ${VERSION}.exe`, size: '113 MB', label: 'Portable version, no installation needed' },
+      ],
+      // Remove this note once the installers are code-signed.
+      note: 'If Windows says it protected your PC, choose “More info”, then “Run anyway”. Cove isn’t code-signed yet.',
+    },
+    mac: { name: 'macOS', files: [] },
+    linux: { name: 'Linux', files: [] },
+  };
+  // ------------------------------------------------------------------------
+
+  function detect() {
+    const ua = navigator.userAgent;
+    // iPads identify as Macs, but Macs have no touch screen.
+    if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'mobile';
+    if (/Windows/.test(ua)) return 'windows';
+    if (/Macintosh/.test(ua)) return 'mac';
+    if (/Linux|X11/.test(ua) && !/CrOS/.test(ua)) return 'linux';
+    return 'other';
+  }
+
+  const panel = document.getElementById('panel');
+  const buttons = document.querySelectorAll('.platforms button');
+
+  function add(parent, tag, text, props = {}) {
+    const el = Object.assign(document.createElement(tag), props);
+    el.textContent = text;
+    parent.append(el);
+    return el;
+  }
+
+  function show(os) {
+    for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.os === os));
+    panel.replaceChildren();
+    const p = PLATFORMS[os];
+    if (!p) {
+      add(panel, 'p', os === 'mobile'
+        ? 'Cove is made for computers. Open this page on your PC to download it.'
+        : 'Choose your platform below to see its download.');
+      return;
+    }
+    if (!p.files.length) {
+      add(panel, 'p', `Cove for ${p.name} isn’t available yet.`);
+      return;
+    }
+    const href = (f) => BASE + encodeURIComponent(f.file);
+    const [main, ...others] = p.files;
+    add(panel, 'a', `Download for ${p.name}`, { className: 'download', href: href(main), download: main.file });
+    add(panel, 'p', `Version ${VERSION}, ${main.size}`);
+    for (const f of others) {
+      const line = add(panel, 'p', '');
+      add(line, 'a', f.label, { href: href(f), download: f.file });
+      line.append(` (${f.size})`);
+    }
+    if (p.note) add(panel, 'p', p.note);
+  }
+
+  for (const b of buttons) b.addEventListener('click', () => show(b.dataset.os));
+  show(detect());
+</script>
+</body>
+</html>

@@ -28,6 +28,10 @@ const FALLBACK_MODELS = new Set(['claude-fable-5-2', 'claude-fable-5-1', 'claude
 // Claude models that accept output_config.effort.
 const EFFORT_MODEL = /^claude-(fable|mythos|opus-5|sonnet-5|haiku-5|opus-4-[678])/;
 
+// Newer OpenAI models reject max_tokens and want max_completion_tokens, while many
+// compatible servers only know max_tokens. Remembers which models asked for the new one.
+const completionTokenModels = new Set();
+
 let store = null;
 
 // ----------------------------------------------------------------- config
@@ -90,11 +94,36 @@ function setConfig({ provider, baseUrl, model, apiKey: key, clearKey } = {}) {
 
 class AIError extends Error {}
 
+// The provider's own explanation, whatever shape the error body has.
+async function errorDetail(res) {
+  let body = '';
+  try {
+    body = await res.text();
+    const j = JSON.parse(body);
+    const d = j.error?.message || j.error || j.message || body;
+    return typeof d === 'string' ? d : JSON.stringify(d);
+  } catch {
+    return /^\s*</.test(body) ? '' : body; // skip HTML error pages
+  }
+}
+
+// Plain-language message first, then the provider's wording for troubleshooting.
+function friendlyError(status, detail) {
+  let msg;
+  if (/not a chat model|only supported in v1\/responses|does not support chat/i.test(detail)) msg = "This model can't be used for chat. Choose a different model in Settings → AI assistant.";
+  else if (/insufficient_quota|exceeded your current quota|insufficient balance/i.test(detail) || status === 402) msg = "You've reached your AI provider's usage limit or run out of credit. Check your plan and billing, or try again later.";
+  else if (status === 401 || /api key not valid/i.test(detail)) msg = 'Your API key was not accepted. Check it in Settings → AI assistant.';
+  else if (status === 403) msg = "Your API key doesn't have access to this model. Choose another model or check your key.";
+  else if (status === 404) msg = 'Model not found. Check the model name and base URL in Settings → AI assistant.';
+  else if (status === 429) msg = 'Too many requests right now. Wait a moment and try again.';
+  else if (status >= 500) msg = 'The AI provider is having problems. Try again in a few minutes.';
+  else msg = "The AI model couldn't process this request. Try again, or choose a different model in Settings → AI assistant.";
+  const d = detail.trim().slice(0, 300);
+  return new AIError(`${msg} (Error ${status}${d ? `: ${d}` : ''})`);
+}
+
 async function httpError(res) {
-  let detail = '';
-  try { const t = await res.text(); detail = (JSON.parse(t).error?.message || JSON.parse(t).error || t).toString(); } catch { /* ignore */ }
-  const hint = res.status === 401 || res.status === 403 ? ' Check your API key.' : res.status === 404 ? ' Check the base URL and model name.' : res.status === 429 ? ' Rate limited — try again shortly.' : '';
-  return new AIError(`${res.status} ${res.statusText}${detail ? `: ${String(detail).slice(0, 300)}` : ''}.${hint}`);
+  return friendlyError(res.status, await errorDetail(res));
 }
 
 async function request(url, opts) {
@@ -196,12 +225,26 @@ async function stream({ system, messages, onText, signal, maxTokens = 4096 }) {
   }
 
   if (c.kind === 'openai') {
-    const res = await request(`${c.baseUrl}/chat/completions`, {
+    const id = `${c.baseUrl} ${c.model}`;
+    const send = () => request(`${c.baseUrl}/chat/completions`, {
       method: 'POST',
       signal,
       headers: { 'content-type': 'application/json', ...(c.key ? { authorization: `Bearer ${c.key}` } : {}) },
-      body: JSON.stringify({ model: c.model, stream: true, max_tokens: maxTokens, messages: [{ role: 'system', content: system }, ...messages.map(asOpenAI)] }),
+      body: JSON.stringify({
+        model: c.model,
+        stream: true,
+        // This limit also covers hidden reasoning, so a small one could leave no room for the answer.
+        ...(completionTokenModels.has(id) ? { max_completion_tokens: Math.max(maxTokens, 16000) } : { max_tokens: maxTokens }),
+        messages: [{ role: 'system', content: system }, ...messages.map(asOpenAI)],
+      }),
     });
+    let res = await send();
+    if (res.status === 400 && !completionTokenModels.has(id)) {
+      const detail = await errorDetail(res);
+      if (!detail.includes('max_completion_tokens')) throw friendlyError(400, detail);
+      completionTokenModels.add(id);
+      res = await send();
+    }
     if (!res.ok) throw await httpError(res);
     for await (const line of lines(res)) {
       if (!line.startsWith('data:')) continue;
