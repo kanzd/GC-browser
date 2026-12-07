@@ -4,7 +4,7 @@ A fast, private, Chromium-based desktop browser by **GetConvertor**, for Windows
 
 > **Renamed from Convertium.** On first start, Cove moves an existing Convertium profile (settings, history, bookmarks, extensions, Test Lab projects) to its new location, and old `convertium://` addresses, `CONVERTIUM_*` environment variables and the `--convertium-app` flag keep working.
 
-Cove is built on [castLabs Electron for Content Security](https://github.com/castlabs/electron-releases). That's the Chromium engine (Chromium 156 in Electron 45.2) with Google's Widevine DRM module, so protected streaming works.
+[Cove](https://getconvertor.com) is built on [castLabs Electron for Content Security](https://github.com/castlabs/electron-releases). That's the Chromium engine (Chromium 156 in Electron 45.2) with Google's Widevine DRM module, so protected streaming works.
 
 ## Features
 
